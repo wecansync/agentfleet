@@ -3,6 +3,13 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.28.0] - 2026-11-30
+
+### Added
+
+- Policy, in every work style: before adding a test, search for one that already covers the behaviour and extend the closest test that already sets up the case; add a new test only when none can be extended, and name the closest test and why it could not be extended. A change that needs more than three new tests or a new test file lists the tests to add and extend, with what each catches, and waits for the user's approval before writing them.
+- The `fleet-tests` lane follows the same rule, and its report lists the tests it extended and added, with the closest existing test for each new one.
+
 ## [2.27.0] - 2026-11-24
 
 ### Added

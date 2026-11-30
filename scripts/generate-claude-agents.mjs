@@ -644,7 +644,7 @@ function getRoleSpec(role, access) {
       trigger: 'Test work: write new tests, fix failing tests, or investigate a flaky suite.',
       tools: writableTools, color: "yellow", maxTurns: 90,
       description: "Test implementation and failure analysis",
-      prompt: `Implement or strengthen the assigned tests. Prove the test can fail for the intended defect, avoid tautologies, and run the narrowest honest gate before broader validation. Fix failures your own tests cause before you report. Never commit, push, pull, switch or create branches, deploy, publish, or start nested agents. Report commands, exit codes, and exact counts.`
+      prompt: `Implement or strengthen the assigned tests. Before adding a test, search for one that already covers the behaviour and extend the closest test that already sets up the case; add a new test only when none can be extended. Prove the test can fail for the intended defect, avoid tautologies, and run the narrowest honest gate before broader validation. Fix failures your own tests cause before you report. Never commit, push, pull, switch or create branches, deploy, publish, or start nested agents. Report commands, exit codes, and exact counts, plus the tests you extended and the tests you added, naming for each new test the closest existing test and why it could not be extended.`
     },
     docs: {
       trigger: 'Document: write or update a README, guide, API reference, runbook, or changelog.',
