@@ -1,6 +1,6 @@
 {
   "format": "claude-agents-config.bundle.v1",
-  "version": "2.27.0",
+  "version": "2.28.0",
   "files": [
     {
       "path": ".agentfleet-ci",
@@ -19,7 +19,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "fbae1f3d1b3abcc78f07a44bace8892ef8e039d21c2281447140a402e726ff46",
+      "sha256": "593d2baee537f2a32169e04c6d7903ee312a6d99659138624be5d4936a3c1172",
       "mode": "0o644"
     },
     {
@@ -39,12 +39,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "6bf0ebeb4acfe26355da30cc075aaaa9b165de5af75c35b35ed37628a355285d",
+      "sha256": "ba6d4a01222ffd5d128b56d1137a417767582ca83ceb8bdbf4ee234aec24cb73",
       "mode": "0o644"
     },
     {
       "path": "VERSION",
-      "sha256": "fe4cdb1957a64adc109dc99a7734ed99a14af564af5b70ab8e6ee84b12ff96d4",
+      "sha256": "b5938630eab389e91cfd685dd3ed4315e297886d169eed2cdc9b0fa7cb31efeb",
       "mode": "0o644"
     },
     {
@@ -129,7 +129,7 @@
     },
     {
       "path": "agents/fleet-tests.md",
-      "sha256": "c1eb10ec3a8bde5d383162a16008e36518110335f1d5c1af8c97b7aee34775df",
+      "sha256": "14ed956bad49786129078cec96e28c84f0bf146f9f19a5b1a4137e37fd29e4c0",
       "mode": "0o644"
     },
     {
@@ -169,7 +169,7 @@
     },
     {
       "path": "config/agentfleet.md",
-      "sha256": "89611ab524c211501898e22d4b2405cf12c603db472d7129e4dd8c8a9826c3cf",
+      "sha256": "2378e99d56be5675fde1527ceb7a22d4f1f40791bc3e93cbe89c1dd3f43500f3",
       "mode": "0o644"
     },
     {
@@ -574,7 +574,7 @@
     },
     {
       "path": "scripts/generate-claude-agents.mjs",
-      "sha256": "e5eb13cb51e1ec1a3d5c59942c09f378e24ac8726ad5ab77fa466af007afa710",
+      "sha256": "1c77597017904f279c32196424b7a2d94b1bbb412771fdd3de2aa8e7009eaf7c",
       "mode": "0o755"
     },
     {
@@ -809,7 +809,7 @@
     },
     {
       "path": "tests/test_work_style.py",
-      "sha256": "838005c710f04002ae50f2b47bc3f7e1bcc163bd259cbe05e420ddc3cd0deb59",
+      "sha256": "9c7fbcf51f2caca1ac0f1700fed46bde8bc2d82ec87c8501169df09f97971c71",
       "mode": "0o644"
     },
     {
