@@ -181,6 +181,17 @@ class TestLaneAccess(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("invalid tool override", res.stderr)
 
+        # Code Mode's REPL would run tool calls inside a program that lane-guard cannot inspect.
+        self.fleet_path.write_text(json.dumps({
+            "version": "delegate-fleet.v1",
+            "lanes": {
+                "review": {"model": "test-model", "implementer": "claude", "tools": ["Read", "REPL"]}
+            }
+        }))
+        res = self.run_gen(check=False)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("cannot use REPL", res.stderr)
+
     def test_project_override(self):
         self.fleet_path.write_text(json.dumps({
             "version": "delegate-fleet.v1",
@@ -294,6 +305,8 @@ class TestLaneAccess(unittest.TestCase):
             gen_file = gen_agents_dir / agent_file.name
             self.assertTrue(gen_file.exists(), f"Missing generated file for {agent_file.name}")
             self.assertEqual(agent_file.read_text(), gen_file.read_text(), f"Mismatch in template {agent_file.name}")
+            tools = next(line for line in agent_file.read_text().splitlines() if line.startswith("tools:"))
+            self.assertNotIn("REPL", tools, f"{agent_file.name} must not get Code Mode's REPL tool")
 
 if __name__ == '__main__':
     unittest.main()

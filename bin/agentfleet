@@ -977,6 +977,90 @@ def _provider_usage_state(paths: Paths) -> str:
     return ", gateway reports no usage"
 
 
+CODE_MODE_ENV = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"
+CODE_MODE_MIN = (2, 1, 323)
+CODE_MODE_MIN_CLOUD = (2, 1, 331)
+CODE_MODE_CLOUD_ENVS = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
+
+
+def _claude_version(paths: Paths) -> tuple[int, ...] | None:
+    try:
+        result = provider_catalog.claude_cli(paths.home, "--version")
+    except OSError:
+        return None
+    if result is None or result.returncode != 0:
+        return None
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", result.stdout or "")
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def code_mode_blocker(paths: Paths) -> str | None:
+    """Why Code Mode cannot work here, or None. It refuses gateways and needs a recent Claude Code."""
+    env = read_json(paths.settings).get("env")
+    env = env if isinstance(env, dict) else {}
+    if env.get("ANTHROPIC_BASE_URL") or os.environ.get("ANTHROPIC_BASE_URL"):
+        return ("Claude Code is set to use a gateway (ANTHROPIC_BASE_URL), and Code Mode does not work through "
+                "gateways or proxies. Switch to the native profile first: agentfleet use native")
+    cloud = any(env.get(name) or os.environ.get(name) for name in CODE_MODE_CLOUD_ENVS)
+    minimum = CODE_MODE_MIN_CLOUD if cloud else CODE_MODE_MIN
+    version = _claude_version(paths)
+    if version is None:
+        return "the claude command was not found or did not report its version"
+    if version < minimum:
+        need = ".".join(str(part) for part in minimum)
+        have = ".".join(str(part) for part in version)
+        return f"it needs Claude Code {need} or newer; this is {have}. Update with: claude update"
+    return None
+
+
+def code_mode_status(paths: Paths) -> str:
+    settings = read_json(paths.settings)
+    env = settings.get("env") if isinstance(settings.get("env"), dict) else {}
+    if str(env.get(CODE_MODE_ENV, "")).strip() not in {"1", "true"}:
+        return "off"
+    ask = (settings.get("permissions") or {}).get("ask") if isinstance(settings.get("permissions"), dict) else None
+    state = "on, each program needs approval" if isinstance(ask, list) and "REPL" in ask else "on"
+    problem = code_mode_blocker(paths)
+    return f"{state} (inactive: {problem})" if problem else state
+
+
+def set_code_mode(paths: Paths, enabled: bool, review: bool = False) -> bool:
+    """Write or remove the Code Mode variable, and REPL approval, in the user settings. Returns True on a change."""
+    fd, lock = with_lock(paths)
+    try:
+        settings = read_json(paths.settings)
+        before = json_bytes(settings)
+        env = settings.get("env")
+        if not isinstance(env, dict):
+            if env is not None:
+                die("settings.json env is not an object")
+            env = settings["env"] = {}
+        permissions = settings.get("permissions")
+        ask = permissions.get("ask") if isinstance(permissions, dict) else None
+        if enabled:
+            env[CODE_MODE_ENV] = "1"
+            if review:
+                if not isinstance(permissions, dict):
+                    permissions = settings["permissions"] = {}
+                if not isinstance(ask, list):
+                    ask = permissions["ask"] = []
+                if "REPL" not in ask:
+                    ask.append("REPL")
+        else:
+            env.pop(CODE_MODE_ENV, None)
+            if not env:
+                settings.pop("env", None)
+            if isinstance(ask, list) and "REPL" in ask:
+                ask.remove("REPL")
+        after = json_bytes(settings)
+        if after == before:
+            return False
+        atomic_write(paths.settings, after, 0o600)
+        return True
+    finally:
+        provider_catalog.release_lock(fd, lock)
+
+
 def cmd_config(paths: Paths, args: argparse.Namespace) -> int:
     setting = args.setting
     value = args.value
@@ -1309,6 +1393,27 @@ def cmd_config(paths: Paths, args: argparse.Namespace) -> int:
         except computer_use.ComputerUseError as exc:
             print(f"agentfleet: {exc}", file=sys.stderr)
             return 1
+
+    if setting == "code-mode":
+        if value not in {"on", "off", "status"}:
+            print("agentfleet: code-mode must be on, off, or status", file=sys.stderr)
+            return 2
+        if value == "status":
+            print(f"code-mode: {code_mode_status(paths)}")
+            return 0
+        if value == "on":
+            problem = code_mode_blocker(paths)
+            if problem:
+                print(f"agentfleet: Code Mode cannot be turned on: {problem}", file=sys.stderr)
+                return 1
+        changed = set_code_mode(paths, value == "on", review=bool(getattr(args, "review", False)))
+        if value == "on":
+            review = " Each program waits for your approval before it runs." if getattr(args, "review", False) else ""
+            print(("Code Mode is on." if changed else "Code Mode is already on.") + review +
+                  " It is experimental; lanes keep making one visible tool call at a time. Restart Claude Code to apply.")
+        else:
+            print("Code Mode is off. Restart Claude Code to apply." if changed else "Code Mode is already off.")
+        return 0
 
     if setting == "agent-brain":
         if value not in {"on", "off"}:
@@ -2226,8 +2331,9 @@ def main() -> int:
     sub.add_parser("doctor", help="verify the installation")
     sub.add_parser("sync", help="regenerate the fleet agents from the fleet map")
     config = sub.add_parser("config", help="show or change AgentFleet preferences")
-    config.add_argument("setting", nargs="?", choices=("compact", "reviewer-access", "learn", "work-style", "ask-first", "branch-check", "agent-brain", "agent-brain-memory", "context-mode", "computer-use", "mobile-mcp", "context7", "security-guidance", "playwright", "egm", "security-audit", "prices", "provider-usage", "main-session-guard"))
+    config.add_argument("setting", nargs="?", choices=("compact", "reviewer-access", "learn", "work-style", "ask-first", "branch-check", "agent-brain", "agent-brain-memory", "context-mode", "computer-use", "mobile-mcp", "context7", "security-guidance", "playwright", "egm", "security-audit", "code-mode", "prices", "provider-usage", "main-session-guard"))
     config.add_argument("value", nargs="?")
+    config.add_argument("--review", action="store_true", help="code-mode on: ask before each Code Mode program runs")
     instructions = sub.add_parser("instructions", help="check Claude Code instruction files for conflicts")
     instructions.add_argument("--project", metavar="DIR")
     instructions.add_argument("--check", action="store_true")

@@ -64,6 +64,18 @@ function check(e: ToolCallInput, mode: GuardMode): Hit | null {
             : JSON.stringify(mcpArgs);
     return { forbidden, rawCommand };
   }
+  // Code Mode runs a JavaScript program whose tool calls lane-guard cannot inspect one by one.
+  if (mode === 'lane' && e.tool === 'REPL') {
+    const code = (e as any).code ?? (e as any).input ?? '';
+    return {
+      forbidden: {
+        rule: 'code-mode',
+        label: 'Code Mode',
+        hint: 'Fleet lanes make one visible tool call at a time; run each step with its own native tool instead.',
+      },
+      rawCommand: typeof code === 'string' ? code : JSON.stringify(code),
+    };
+  }
   if (
     mode === 'lane' &&
     (e.tool === 'Edit' || e.tool === 'Write' || e.tool === 'MultiEdit' || e.tool === 'NotebookEdit') &&

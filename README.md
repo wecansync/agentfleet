@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.28.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.29.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -173,6 +173,34 @@ is also off by default. Turn it on for every project with
 `/fleet-suggest`, which offers it to React Native, Expo, Flutter, Capacitor,
 Cordova and native Android or iOS projects. Both run the pinned 1.0.16 with npx
 and its anonymous telemetry off.
+
+### Code Mode (optional, off by default)
+
+[Code Mode](https://code.claude.com/docs/en/code-mode) is an experimental Claude
+Code feature: Claude writes a short JavaScript program, run by the `REPL` tool,
+that makes several tool calls, runs independent ones in parallel and returns
+only what Claude needs to read. It suits a change repeated across many files, a
+search whose results need filtering, or independent commands.
+
+```sh
+agentfleet config code-mode on            # sets CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 in your user settings
+agentfleet config code-mode on --review   # also asks you before each program runs
+agentfleet config code-mode status
+agentfleet config code-mode off           # removes both
+```
+
+`on` is refused when it cannot work: through a gateway or proxy
+(`ANTHROPIC_BASE_URL` set, which includes every AgentFleet gateway profile), or
+on Claude Code older than 2.1.323 (2.1.331 with Bedrock, Vertex or Foundry).
+Restart Claude Code after `on` or `off`. While it is on, native computer use,
+Claude in Chrome and Remote Control are unavailable, and a program you wait on
+stops after ten minutes.
+
+Lanes never use Code Mode: the agent generator never lists `REPL` among a lane's
+tools and refuses a tools override that adds it, and from lane-guard 1.8.0 a
+lane's `REPL` call is blocked, because lane-guard and the stuck-lane watchdog
+can check only one visible tool call at a time. The policy keeps pushes,
+merges, deploys and deletions out of programs, as separate visible tool calls.
 
 ## Install
 

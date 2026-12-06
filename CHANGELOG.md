@@ -3,6 +3,18 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.29.0] - 2026-12-06
+
+### Added
+
+- `agentfleet config code-mode on|off|status` turns on Claude Code's experimental Code Mode, in which Claude runs short JavaScript programs that make several tool calls and return only what it needs to read. Off by default. `on` writes `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` to the user settings and is refused through a gateway or proxy, which Code Mode does not support, or on Claude Code older than 2.1.323 (2.1.331 with Bedrock, Vertex or Foundry). `on --review` also asks before each program runs; `off` removes both.
+- Policy, in every work style: when Code Mode is available, use it for repeated edits, filtered searches and independent commands, keep pushes, merges, deploys and deletions out of programs as separate visible tool calls, and report failures as they happened.
+- lane-guard 1.8.0 blocks Code Mode's `REPL` tool in fleet lanes (`[code-mode]`), because lane-guard and the stuck-lane watchdog can check only one visible tool call at a time. The main session is not blocked.
+
+### Changed
+
+- The agent generator refuses a lane tools override that adds `REPL`.
+
 ## [2.28.0] - 2026-11-30
 
 ### Added

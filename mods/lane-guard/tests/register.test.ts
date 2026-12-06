@@ -268,6 +268,17 @@ test('Context Mode execute with a shell command from a fleet lane is denied with
   expect(result.deny).not.toContain('destructive SQL');
   expect(logs.length).toBe(1);
   expect(logs[0]).toContain('context-mode');
+
+  // Code Mode's REPL tool runs a whole program, so a lane may not use it at all.
+  const repl = await hooks['tool.call'](_$, { agentId: 'sub-fleet-cm', tool: 'REPL', code: 'await Read({ file_path: "a" })' }, () => {
+    nextCalled = true;
+    return { result: 'ok' };
+  });
+  expect(nextCalled).toBe(false);
+  expect(repl.deny).toBe(
+    'AgentFleet lane-guard blocked this Code Mode command in fleet-coder. Fleet lanes make one visible tool call at a time; run each step with its own native tool instead.',
+  );
+  expect(logs[1]).toContain('[code-mode]');
 });
 
 test('Context Mode execute_file, batch and upgrade from a fleet lane are denied', async () => {
@@ -335,4 +346,12 @@ test('Context Mode execute from the main conversation passes through', async () 
   );
   expect(nextCalled).toBe(true);
   expect(result.result).toBe('ok');
+  // Code Mode in the main conversation is the user's choice; lane-guard leaves it alone.
+  nextCalled = false;
+  const repl = await hooks['tool.call'](_$, { tool: 'REPL', code: 'await Glob({ pattern: "*" })' }, () => {
+    nextCalled = true;
+    return { result: 'ok' };
+  });
+  expect(nextCalled).toBe(true);
+  expect(repl.result).toBe('ok');
 });

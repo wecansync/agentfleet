@@ -23,6 +23,10 @@ from pathlib import Path
 config = Path.home() / ".claude.json"
 log = Path.home() / "claude-calls.jsonl"
 argv = sys.argv[1:]
+if argv == ["--version"]:
+    version = Path.home() / "claude-version"
+    print((version.read_text().strip() if version.exists() else "2.1.337") + " (Claude Code)")
+    sys.exit(0)
 with log.open("a", encoding="utf-8") as handle:
     handle.write(json.dumps({"argv": argv, "secret": os.environ.get("ANTHROPIC_API_KEY")}) + "\n")
 data = json.loads(config.read_text()) if config.exists() else {}
@@ -152,6 +156,53 @@ class ComputerUseTests(unittest.TestCase):
         result = self.run_agentfleet("config", "computer-use", "maybe")
         self.assertEqual(result.returncode, 2)
         self.assertEqual(self.calls(), [])
+
+
+@unittest.skipIf(os.name == "nt", "the fake commands are POSIX scripts")
+class CodeModeTests(unittest.TestCase):
+    """`agentfleet config code-mode`: Claude Code's experimental Code Mode, off by default."""
+
+    # The same scratch home and fake claude, without re-running the computer-use tests.
+    setUp = ComputerUseTests.setUp
+    run_agentfleet = ComputerUseTests.run_agentfleet
+
+    def settings(self) -> dict:
+        return json.loads((self.home / ".claude" / "settings.json").read_text(encoding="utf-8"))
+
+    def test_on_and_off_edit_only_the_user_settings(self):
+        (self.home / ".claude" / "settings.json").write_text(json.dumps({"env": {"KEEP": "1"}, "permissions": {"ask": ["Bash(rm:*)"]}}))
+        self.assertEqual(self.run_agentfleet("config", "code-mode", "status").stdout.strip(), "code-mode: off")
+        result = self.run_agentfleet("config", "code-mode", "on", "--review")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Each program waits for your approval", result.stdout)
+        settings = self.settings()
+        self.assertEqual(settings["env"], {"KEEP": "1", "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"})
+        self.assertEqual(settings["permissions"]["ask"], ["Bash(rm:*)", "REPL"])
+        self.assertEqual(self.run_agentfleet("config", "code-mode", "status").stdout.strip(),
+                         "code-mode: on, each program needs approval")
+        self.assertIn("already on", self.run_agentfleet("config", "code-mode", "on", "--review").stdout)
+        result = self.run_agentfleet("config", "code-mode", "off")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.settings(), {"env": {"KEEP": "1"}, "permissions": {"ask": ["Bash(rm:*)"]}})
+        self.assertIn("already off", self.run_agentfleet("config", "code-mode", "off").stdout)
+
+    def test_on_is_refused_through_a_gateway(self):
+        (self.home / ".claude" / "settings.json").write_text(json.dumps({"env": {"ANTHROPIC_BASE_URL": "https://gateway.example"}}))
+        result = self.run_agentfleet("config", "code-mode", "on")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not work through gateways", result.stderr)
+        self.assertNotIn("CLAUDE_CODE_EXPERIMENTAL_CODE_MODE", self.settings()["env"])
+
+    def test_on_is_refused_on_an_old_claude_code(self):
+        (self.home / "claude-version").write_text("2.1.322")
+        result = self.run_agentfleet("config", "code-mode", "on")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("needs Claude Code 2.1.323 or newer; this is 2.1.322", result.stderr)
+        # Bedrock, Vertex and Foundry need a later build.
+        (self.home / "claude-version").write_text("2.1.330")
+        result = self.run_agentfleet("config", "code-mode", "on", CLAUDE_CODE_USE_BEDROCK="1")
+        self.assertIn("needs Claude Code 2.1.331 or newer", result.stderr)
+        self.assertFalse((self.home / ".claude" / "settings.json").exists())
 
 
 if __name__ == "__main__":

@@ -696,6 +696,7 @@ function renderAgent(lane, config, sourceHash, picker) {
     const overrides = [];
     for (const t of config.tools) {
       if (!validTool(t)) fail(`invalid tool override in lane ${lane}: ${t}`);
+      if (t === "REPL") fail(`lane ${lane} cannot use REPL: a Code Mode program would hide its tool calls from lane-guard`);
       overrides.push(t);
     }
     // Filter out memory tools from override if any, since we append them below based on agentBrain

@@ -62,7 +62,7 @@
       <p class="lede">AgentFleet installs 19 native Claude Code subagents ("lanes"), each named for a role — plan, implement, review, test — never a model. Point it at your Claude subscription, an Anthropic API key, or any Anthropic-compatible gateway, and every lane gets the best-fit model automatically.</p>
 
       <p>One command installs and updates; a wizard configures everything.</p>
-      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.28.0</span> &middot; <span class="latest-badge-date" data-latest-date>November 30, 2026</span> &middot; <a href="#changelog">What's new</a></p>
+      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.29.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 6, 2026</span> &middot; <a href="#changelog">What's new</a></p>
 
       <div class="tabs" id="install-tabs">
         <div role="tablist" aria-label="Operating system">
@@ -434,18 +434,25 @@ agentfleet save &lt;name&gt;       # name the current setup</code></pre>
 
     <div class="release-card">
       <div class="release-head">
-        <span class="release-version" data-latest-version>v2.28.0</span>
-        <span class="release-date" data-latest-date>November 30, 2026</span>
+        <span class="release-version" data-latest-version>v2.29.0</span>
+        <span class="release-date" data-latest-date>December 6, 2026</span>
       </div>
-      <p>Fewer duplicate tests: Claude extends the tests you already have before writing new ones.</p>
+      <p>An optional switch for Claude Code's experimental Code Mode, with lanes kept out of it.</p>
       <ul class="release-list">
-        <li>Before adding a test, Claude looks for one that already covers the behaviour and extends the closest one. A new test comes with the closest existing test and why it could not be extended.</li>
-        <li>More than three new tests, or a new test file, need your approval of the test list first.</li>
+        <li><code class="il">agentfleet config code-mode on</code> lets Claude run short programs that make several tool calls and return only what it needs. Off by default; refused through a gateway or on an older Claude Code.</li>
+        <li>Lanes never use it: lane-guard 1.8.0 blocks it in lanes, and pushes, merges, deploys and deletions stay separate visible steps.</li>
       </ul>
     </div>
 
     <h3 class="version-history-heading">Version history</h3>
     <div class="version-history">
+      <details class="version-item">
+        <summary><span class="release-version">v2.28.0</span><span class="release-date">November 30, 2026</span><span class="version-summary">Fewer duplicate tests: Claude extends the tests you already have before writing new ones.</span></summary>
+        <ul class="release-list">
+          <li>Before adding a test, Claude looks for one that already covers the behaviour and extends the closest one. A new test comes with the closest existing test and why it could not be extended.</li>
+          <li>More than three new tests, or a new test file, need your approval of the test list first.</li>
+        </ul>
+      </details>
       <details class="version-item">
         <summary><span class="release-version">v2.27.0</span><span class="release-date">November 24, 2026</span><span class="version-summary"><code class="il">agentfleet ci</code> takes options for the test run, and posts to the right repository in a fork.</span></summary>
         <ul class="release-list">
