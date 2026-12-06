@@ -1,6 +1,6 @@
 {
   "format": "claude-agents-config.bundle.v1",
-  "version": "2.28.0",
+  "version": "2.29.0",
   "files": [
     {
       "path": ".agentfleet-ci",
@@ -19,7 +19,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "593d2baee537f2a32169e04c6d7903ee312a6d99659138624be5d4936a3c1172",
+      "sha256": "9d7dab584aa1fc7aa43d97e4b34e414f4fa43262abd88aab4d1ef06ca2488b84",
       "mode": "0o644"
     },
     {
@@ -39,12 +39,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "ba6d4a01222ffd5d128b56d1137a417767582ca83ceb8bdbf4ee234aec24cb73",
+      "sha256": "a1a3a52bcaf0b0b7004e4d7bca685edf46da17a2f37973961c6a1b98cc1b2349",
       "mode": "0o644"
     },
     {
       "path": "VERSION",
-      "sha256": "b5938630eab389e91cfd685dd3ed4315e297886d169eed2cdc9b0fa7cb31efeb",
+      "sha256": "f6fee1fb0663382a9ea084a609df86643d320ed06db9adb7c2ce899dd94dcdae",
       "mode": "0o644"
     },
     {
@@ -144,7 +144,7 @@
     },
     {
       "path": "bin/agentfleet",
-      "sha256": "a3b3ee1b28630d876321bb3088f9758ba301cf5e1944d48f8187972deb04d074",
+      "sha256": "742427ed5392aba621d3a9404219eeddf7307a623549c3048e621ce460b0d17d",
       "mode": "0o755"
     },
     {
@@ -169,7 +169,7 @@
     },
     {
       "path": "config/agentfleet.md",
-      "sha256": "2378e99d56be5675fde1527ceb7a22d4f1f40791bc3e93cbe89c1dd3f43500f3",
+      "sha256": "305ccda48be26e484a5dd9510e9d5358651c763fa29ba56f9ce1e3572f7543a9",
       "mode": "0o644"
     },
     {
@@ -389,12 +389,12 @@
     },
     {
       "path": "mods/lane-guard/.claude-plugin/plugin.json",
-      "sha256": "caaa9e2a9852149c1a65f14fbd1011b7d125bafa34e6732b93befd6def6e0004",
+      "sha256": "6378a32b3fcb8b76237aa11100a96b4f90553a300a2ac5dc8651be6d473e1b00",
       "mode": "0o644"
     },
     {
       "path": "mods/lane-guard/README.md",
-      "sha256": "83e2cd45fe68dc1a4b502ee239d06a5da4f69ace8a4ae9dda28f898a418f674c",
+      "sha256": "1cf0bc462de90e5c6e87b40e0f4da55b6750b54dbe2f430b18643b5f482aeab0",
       "mode": "0o644"
     },
     {
@@ -414,7 +414,7 @@
     },
     {
       "path": "mods/lane-guard/hooks/register.ts",
-      "sha256": "fec2fee525e6dcca211275ea8c2165c947d0485605cfec65476b2fb2c1597273",
+      "sha256": "daed71647096a2c42588ed92e4ad5a681aeb7ddd541e695c8e5008ee8677fdcf",
       "mode": "0o644"
     },
     {
@@ -449,7 +449,7 @@
     },
     {
       "path": "mods/lane-guard/tests/register.test.ts",
-      "sha256": "0fcb56b731dda4a58d8ba64928c846854435f301f938f07211c67ed285e5018c",
+      "sha256": "d4c80deac842c4b62577276bc14d0fd144f5db085626f1d01f5031e63443da2c",
       "mode": "0o644"
     },
     {
@@ -574,7 +574,7 @@
     },
     {
       "path": "scripts/generate-claude-agents.mjs",
-      "sha256": "1c77597017904f279c32196424b7a2d94b1bbb412771fdd3de2aa8e7009eaf7c",
+      "sha256": "271219ca1f3e3b56c6cf13dec8f373aec36d7974378fa1a6796d4c531fb74d20",
       "mode": "0o755"
     },
     {
@@ -654,7 +654,7 @@
     },
     {
       "path": "tests/test_computer_use.py",
-      "sha256": "e21168056916e6113e2292d917647937c5485cd7a8848479bed75fa4425dee9a",
+      "sha256": "50c3cf6565fe4019e9034f4f3e275ce1a1491090a223463d672244e237edc194",
       "mode": "0o644"
     },
     {
@@ -704,7 +704,7 @@
     },
     {
       "path": "tests/test_lane_access.py",
-      "sha256": "58aacee39c619ade0397ec1bc2d8f48a977b75a6cba6918f3cadfa41b294e072",
+      "sha256": "8ac7e1895ad8aa8b9fb773a056dafac6caf719e91affde1e54adb3e6d8c886df",
       "mode": "0o644"
     },
     {
@@ -809,7 +809,7 @@
     },
     {
       "path": "tests/test_work_style.py",
-      "sha256": "9c7fbcf51f2caca1ac0f1700fed46bde8bc2d82ec87c8501169df09f97971c71",
+      "sha256": "a41951734fc05fd623854b71c82e1602a994fa966391032e8b20c1367fe127ac",
       "mode": "0o644"
     },
     {

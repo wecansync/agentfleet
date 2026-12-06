@@ -70,6 +70,9 @@ retrieval-only with respect to code execution, not a strict read-only boundary.
 7. **Desktop control (`[computer-use]`, from 1.6.0)**:
    - The Open Computer Use CLI: the `ocu` or `open-computer-use` command, also behind a wrapper such as `sudo`, and any segment that runs a package runner (`npx`, `bunx`, `pnpx`, `npm`, `pnpm`, `yarn`, `bun`) with the `open-computer-use` package anywhere in it, including in a quoted script. It clicks and types in other apps, which no command rule can check, so lanes leave it to the main session. Lanes never get its MCP tools, since each lane lists its own tools. The main conversation is not blocked, even with the main-session guard on.
 
+8. **Code Mode programs (`[code-mode]`, from 1.8.0)**:
+   - Any call to Claude Code's `REPL` tool from a lane. With Code Mode on, one `REPL` call runs a JavaScript program that makes many tool calls, which lane-guard cannot check one by one. AgentFleet never lists `REPL` among a lane's tools, and the agent generator refuses a lane tools override that adds it; this rule catches a lane file edited by hand. The main conversation is not blocked, even with the main-session guard on.
+
 ## What Stays Allowed
 
 The guard is targeted and non-disruptive:
