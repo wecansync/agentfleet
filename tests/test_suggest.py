@@ -422,6 +422,20 @@ services:
         (self.home / ".claude.json").write_text(json.dumps({"mcpServers": {"mobile-mcp": {}}}), encoding="utf-8")
         self.assertNotIn("mobile-mcp", {s["id"] for s in fleet_suggest.suggest(self.home, flutter)})
 
+    def test_trello_offered_for_trello_config_until_registered(self):
+        # Closest: mobile-mcp's registration test; Trello has different project signals.
+        repo = self.root / "trello_repo"
+        repo.mkdir()
+        (repo / "package.json").write_text("{}", encoding="utf-8")
+        self.assertNotIn("trello", {s["id"] for s in fleet_suggest.suggest(self.home, repo)})
+        (repo / "trello.json").write_text("{}", encoding="utf-8")
+        suggs = {s["id"]: s for s in fleet_suggest.suggest(self.home, repo)}
+        self.assertEqual(suggs["trello"]["install"], "agentfleet config trello on")
+        self.assertIn("Official Atlassian", suggs["trello"]["access"])
+        self.assertIn("no API key", suggs["trello"]["access"])
+        (self.home / ".claude.json").write_text(json.dumps({"mcpServers": {"trello": {}}}), encoding="utf-8")
+        self.assertNotIn("trello", {s["id"] for s in fleet_suggest.suggest(self.home, repo)})
+
     def test_boat_offered_to_repos_with_workflows_until_the_cli_is_installed(self):
         repo = self.root / "ci_repo"
         (repo / ".github" / "workflows").mkdir(parents=True)

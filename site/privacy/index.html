@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy — AgentFleet Attachments</title>
+<link rel="canonical" href="https://agentfleet.sync.com.lb/privacy/">
+<meta property="og:url" content="https://agentfleet.sync.com.lb/privacy/">
+<meta name="description" content="Privacy policy for the AgentFleet Attachments Trello connection: what it reads, where the token is stored, and how to revoke it.">
+<link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=3">
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('agentfleet-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+  document.documentElement.classList.add('js');
+})();
+</script>
+
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/">
+      <img src="/favicon.svg?v=1" alt="" width="26" height="26">
+      AgentFleet
+    </a>
+    <nav class="main-nav" id="primary-nav" data-main-nav aria-label="Primary">
+      <a href="/features/">Features</a>
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#lanes">Lanes</a>
+      <a href="/docs/">Docs</a>
+      <a href="https://github.com/wecansync/agentfleet">GitHub</a>
+    </nav>
+    <div class="header-actions">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+      </button>
+      <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="container">
+<article class="prose" style="max-width:46rem;margin:3rem auto">
+<h1>Privacy: AgentFleet Attachments for Trello</h1>
+<p>AgentFleet Attachments is a command, <code>agentfleet trello</code>, that runs on your own computer. It lets Claude Code read the files attached to Trello cards you can already open. WeCanSync does not receive, store or process your Trello data.</p>
+<h2>What it asks Trello for</h2>
+<p>Read-only access to your boards and workspaces, for 30 days. It can read your name and username, your boards and cards, and download uploaded attachments. It cannot create, edit, move or delete anything, comment, or read your email address or password.</p>
+<h2>What stays on your computer</h2>
+<ul>
+<li>The access token is saved in one file, <code>~/.claude/trello-attachments.json</code>, readable only by your user account on Linux and macOS.</li>
+<li>Downloaded attachments are saved to a private temporary folder, or the folder you choose with <code>--out</code>, and are yours to delete.</li>
+<li>The token is sent only to <code>api.trello.com</code>. It is never sent to WeCanSync or any other server and is never written to logs.</li>
+<li>Files you download enter the Claude Code conversation, so they are processed by the model provider you have configured for Claude Code.</li>
+</ul>
+<h2>Ending access</h2>
+<p>Run <code>agentfleet trello logout</code> to revoke the token and delete the file. You can also revoke it at <a href="https://trello.com/your/account">trello.com/your/account</a>, or it expires after 30 days.</p>
+<h2>Contact</h2>
+<p>WeCanSync, <a href="mailto:support@wecansync.com">support@wecansync.com</a>. This page covers only AgentFleet Attachments; Trello's own <a href="https://www.atlassian.com/legal/privacy-policy">privacy policy</a> governs your Trello account.</p>
+</article>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="maker-credit">
+        <span>An open-source project by</span>
+        <a href="https://wecansync.com">
+          <img class="logo-dark" src="/assets/logo-dark.png?v=1" alt="WeCanSync" width="59" height="20">
+          <img class="logo-light" src="/assets/logo-light.png?v=1" alt="WeCanSync" width="59" height="20">
+        </a>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/wecansync/agentfleet">GitHub</a>
+        <a href="https://github.com/wecansync/agentfleet/blob/main/LICENSE">MIT License</a>
+        <a href="/docs/">Docs</a>
+      </div>
+    </div>
+    <p class="disclaimer">AgentFleet is an independent project by WeCanSync. It is not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</p>
+  </div>
+</footer>
+
+<script src="/assets/site.js?v=2"></script>
+</body>
+</html>

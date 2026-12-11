@@ -35,6 +35,8 @@ if (Path.home() / "claude-fail").exists():
 if argv[:4] == ["mcp", "add", "--scope", "user"] and "--" in argv:
     rest = argv[argv.index("--") + 1:]
     data.setdefault("mcpServers", {})[argv[4]] = {"type": "stdio", "command": rest[0], "args": rest[1:]}
+elif argv[:4] == ["mcp", "add", "--scope", "user"] and "--transport" in argv:
+    data.setdefault("mcpServers", {})[argv[4]] = {"type": "http", "url": argv[-1]}
 elif argv[:4] == ["mcp", "remove", "--scope", "user"]:
     data.get("mcpServers", {}).pop(argv[4], None)
 else:
@@ -129,6 +131,9 @@ class ComputerUseTests(unittest.TestCase):
         result = self.run_agentfleet("config", "computer-use", "on")
         self.assertEqual(result.returncode, 1)
         self.assertIn("could not register", result.stderr)
+        trello = self.run_agentfleet("config", "trello", "on")
+        self.assertEqual(trello.returncode, 1)
+        self.assertIn("could not register", trello.stderr)
 
     def test_mobile_mcp_is_off_by_default_and_toggles_with_telemetry_off(self):
         self.assertEqual(self.run_agentfleet("config", "mobile-mcp", "status").stdout.strip(), "mobile-mcp: off")
@@ -151,6 +156,28 @@ class ComputerUseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("install Node.js", result.stderr)
         self.assertEqual(self.calls(), [])
+
+    def test_trello_is_opt_in_and_uses_official_browser_oauth_without_npx(self):
+        # Closest: mobile-mcp's lifecycle test; Trello uses HTTP OAuth, not local stdio.
+        self.assertEqual(self.run_agentfleet("config", "trello", "status").stdout.strip(), "trello: off")
+        on = self.run_agentfleet("config", "trello", "on", with_ocu=False)
+        self.assertEqual(on.returncode, 0, on.stderr)
+        self.assertIn("authenticate in your browser", on.stdout)
+        self.assertIn("disconnect and reauthenticate", on.stdout)
+        self.assertEqual(self.servers()["trello"], {"type": "http", "url": "https://mcp.trello.com/v1"})
+        self.assertEqual([c["argv"] for c in self.calls()], [[
+            "mcp", "add", "--scope", "user", "trello", "--transport", "http", "https://mcp.trello.com/v1"]])
+        self.assertEqual([c["secret"] for c in self.calls()], [None])
+        self.assertEqual(self.run_agentfleet("config", "trello", "status").stdout.strip(), "trello: on")
+        self.assertIn("already on", self.run_agentfleet("config", "trello", "on").stdout)
+        self.assertEqual(len(self.calls()), 1)
+        # Removing Trello leaves unrelated registrations alone, and is idempotent.
+        data = json.loads(self.user_config.read_text())
+        data["mcpServers"]["other"] = {"type": "http"}
+        self.user_config.write_text(json.dumps(data))
+        self.assertEqual(self.run_agentfleet("config", "trello", "off").returncode, 0)
+        self.assertEqual(self.servers(), {"other": {"type": "http"}})
+        self.assertIn("already off", self.run_agentfleet("config", "trello", "off").stdout)
 
     def test_invalid_value_is_rejected(self):
         result = self.run_agentfleet("config", "computer-use", "maybe")

@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.29.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.30.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -173,6 +173,71 @@ is also off by default. Turn it on for every project with
 `/fleet-suggest`, which offers it to React Native, Expo, Flutter, Capacitor,
 Cordova and native Android or iOS projects. Both run the pinned 1.0.16 with npx
 and its anonymous telemetry off.
+
+### Trello MCP (optional, off by default)
+
+[Atlassian's official Trello MCP](https://support.atlassian.com/trello/docs/connect-trello-to-ai-assistants-with-trello-mcp/)
+connects Claude Code to boards, lists and cards through `https://mcp.trello.com/v1`.
+Authentication uses browser OAuth: no API key, pasted token, Node.js or local
+server package. Nothing is registered automatically. Atlassian operates and
+updates the remote server; its version cannot be pinned by AgentFleet.
+
+```sh
+agentfleet config trello on
+agentfleet config trello status
+agentfleet config trello off
+```
+
+After `on`, open `/mcp`, select **trello**, and authenticate in the browser.
+Choose workspaces and permissions on Trello's consent screen. Claude Code
+manages OAuth credentials; AgentFleet handles no keys or tokens. Registration
+status `on` means registered, not authenticated. Start with read permissions
+for the first board-list test.
+
+Access respects both the authorized workspace scope and your current Trello
+permissions, not every workspace on your account automatically. Atlassian's
+setup guide describes selecting multiple workspaces; its repository and
+troubleshooting guide still describe one per connection. The consent screen
+is the authority for what your account currently supports. To add newly
+accessible workspaces or change permissions, disconnect and reauthenticate
+through `/mcp`, selecting the updated scope. Re-list boards to discover newly
+accessible boards within that scope; no automatic expansion of OAuth consent
+is promised.
+
+Use Trello from the main session and confirm before creating, editing, moving,
+archiving or commenting on cards, changing boards, or changing memberships.
+Board data is sent to Trello and enters the current model conversation. `off`
+removes only the Trello user registration, not necessarily its OAuth grant;
+revoke access in your Atlassian account to withdraw authorization. `/fleet-suggest`
+offers it when Trello configuration or `TRELLO_` environment key names are found.
+
+#### Reading card attachments
+
+The official MCP lists a card's attachments but returns only names and private
+links, never the files. `agentfleet trello` fills that gap:
+
+```sh
+agentfleet trello login        # once: Trello's browser consent page, click Allow
+agentfleet trello fetch https://trello.com/c/AbCd1234/card-name
+agentfleet trello status
+agentfleet trello logout       # revokes the token and deletes it
+```
+
+`login` asks for **read-only** access to your boards for 30 days and needs a
+browser on the same computer (it listens on `localhost` ports 8767-8771 only
+while you click Allow). Claude then runs `fetch`, which saves a card's uploaded
+files to a private temporary folder (or `--out DIR`) and Claude reads them.
+Limits: 25 MB per file (`--max-mb`), 50 files per card; link attachments are
+listed, not downloaded; redirects are refused.
+
+Unlike the MCP sign-in, Trello's file downloads accept only its older
+application-key consent, so the grant covers **every board and workspace your
+account can read**, not a chosen subset. The key belongs to the public
+"AgentFleet Attachments" Trello app and is not a secret; the token is yours.
+It is stored in `~/.claude/trello-attachments.json` (mode 0600 on Linux and
+macOS; Windows has no equivalent protection) and is sent only to
+`api.trello.com`. Works on free Trello plans; Enterprise administrators may
+restrict third-party apps. See the [privacy page](https://agentfleet.sync.com.lb/privacy/).
 
 ### Code Mode (optional, off by default)
 

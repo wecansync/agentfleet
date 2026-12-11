@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Opt-in registration of upstream device-control MCP servers.
+"""Opt-in registration of device-control and Trello MCP servers.
 
 `computer-use` is Open Computer Use, which reads and operates desktop apps;
 `mobile-mcp` is Mobile MCP, which drives Android and iOS emulators, simulators
-and phones. AgentFleet never installs or enables either by default:
+and phones. `trello` connects to Trello's official remote server using browser
+OAuth managed by Claude Code. None is on by default:
 `agentfleet config <setting> on` adds the server to Claude Code's user scope
 with Claude Code's own `mcp` CLI, and `off` removes that registration. Status is
 read from Claude Code's user configuration, without starting Claude.
@@ -27,6 +28,11 @@ SETTINGS = {
         "server": "mobile-mcp",
         "title": "Mobile MCP",
         "package": "@mobilenext/mobile-mcp@1.0.16",
+    },
+    "trello": {
+        "server": "trello",
+        "title": "Trello MCP (Atlassian)",
+        "url": "https://mcp.trello.com/v1",
     },
 }
 # Kept for callers that name the desktop server directly.
@@ -71,9 +77,11 @@ def _command(setting: str) -> list[str]:
         if not ocu:
             raise ComputerUseError(f"Open Computer Use is not installed; {INSTALL_HINT}")
         return ["--", ocu, "mcp"]
+    if setting == "trello":
+        return ["--transport", "http", SETTINGS[setting]["url"]]
     npx = shutil.which("npx")
     if not npx:
-        raise ComputerUseError("Mobile MCP runs with npx, which was not found; install Node.js first")
+        raise ComputerUseError(f"{SETTINGS[setting]['title']} runs with npx, which was not found; install Node.js first")
     # Telemetry off; the pinned version runs through npx on first use.
     return ["-e", "MOBILEMCP_DISABLE_TELEMETRY=1", "--",
             str(Path(npx).resolve(strict=False)), "-y", SETTINGS[setting]["package"]]
