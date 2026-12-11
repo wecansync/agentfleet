@@ -3,6 +3,14 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.30.0] - 2026-12-11
+
+### Added
+
+- Opt-in `agentfleet config trello on|off|status` registers Atlassian's official HTTP MCP server at `https://mcp.trello.com/v1`. Authenticate through `/mcp` in the browser, choosing workspaces and permissions; no API key, pasted token, Node.js or local package. Off by default. Claude Code manages OAuth. Reauthenticate to change workspace scope or permissions; newly accessible boards still require membership and authorized scope. Registration status is not an authentication check. Use from the main session and confirm before modifying boards or cards.
+- `agentfleet trello login|fetch|status|logout` downloads a Trello card's uploaded attachments so Claude can read them; the official MCP lists attachments but cannot return the files. `login` uses Trello's browser consent page (read-only, 30 days, no key or token to create); the token is kept in `~/.claude/trello-attachments.json` and sent only to `api.trello.com`. `fetch` saves files to a private temporary folder or `--out DIR`, with a per-file size limit (25 MB), 50 files per card, and no redirects. The consent covers every board the account can read; free Trello plans work. Policy line tells Claude to use it. Privacy page at `/privacy/`.
+- `/fleet-suggest` offers Trello when its configuration or `TRELLO_` environment key names are detected and skips it when already registered. The offer explains browser sign-in, scope and data access.
+
 ## [2.29.0] - 2026-12-06
 
 ### Added

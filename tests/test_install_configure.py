@@ -54,6 +54,7 @@ class InstallConfigureTests(unittest.TestCase):
         self.run_install("--no-configure")
         self.assertTrue((self.home / ".claude/computer_use.py").is_file())
         self.assertTrue((self.home / ".claude/local_ci.py").is_file())
+        self.assertTrue((self.home / ".claude/trello_attachments.py").is_file())
         self.assertTrue((self.home / ".claude/plugin_toggle.py").is_file())
         result = subprocess.run([sys.executable, "-B", str(self.home / ".claude/agentfleet.py"), "--home", str(self.home),
                                  "--config-home", str(self.config), "config", "computer-use", "status"],

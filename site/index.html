@@ -62,7 +62,7 @@
       <p class="lede">AgentFleet installs 19 native Claude Code subagents ("lanes"), each named for a role — plan, implement, review, test — never a model. Point it at your Claude subscription, an Anthropic API key, or any Anthropic-compatible gateway, and every lane gets the best-fit model automatically.</p>
 
       <p>One command installs and updates; a wizard configures everything.</p>
-      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.29.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 6, 2026</span> &middot; <a href="#changelog">What's new</a></p>
+      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.30.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 11, 2026</span> &middot; <a href="#changelog">What's new</a></p>
 
       <div class="tabs" id="install-tabs">
         <div role="tablist" aria-label="Operating system">
@@ -434,18 +434,25 @@ agentfleet save &lt;name&gt;       # name the current setup</code></pre>
 
     <div class="release-card">
       <div class="release-head">
-        <span class="release-version" data-latest-version>v2.29.0</span>
-        <span class="release-date" data-latest-date>December 6, 2026</span>
+        <span class="release-version" data-latest-version>v2.30.0</span>
+        <span class="release-date" data-latest-date>December 11, 2026</span>
       </div>
-      <p>An optional switch for Claude Code's experimental Code Mode, with lanes kept out of it.</p>
+      <p>Optional Trello integration, with credentials kept out of the bundle.</p>
       <ul class="release-list">
-        <li><code class="il">agentfleet config code-mode on</code> lets Claude run short programs that make several tool calls and return only what it needs. Off by default; refused through a gateway or on an older Claude Code.</li>
-        <li>Lanes never use it: lane-guard 1.8.0 blocks it in lanes, and pushes, merges, deploys and deletions stay separate visible steps.</li>
+        <li><code class="il">agentfleet config trello on|off|status</code> registers Atlassian's official MCP server. Off by default; sign in through your browser, with no API key needed.</li>
+        <li><code class="il">/fleet-suggest</code> offers it to projects with Trello configuration. Choose workspace access during sign-in, reauthenticate to change scope, and confirm before changing boards or cards.</li>
       </ul>
     </div>
 
     <h3 class="version-history-heading">Version history</h3>
     <div class="version-history">
+      <details class="version-item">
+        <summary><span class="release-version">v2.29.0</span><span class="release-date">December 6, 2026</span><span class="version-summary">An optional switch for Code Mode, with lanes kept out of it.</span></summary>
+        <ul class="release-list">
+          <li><code class="il">agentfleet config code-mode on</code> lets Claude run short programs that make several tool calls and return only what it needs. Off by default; refused through a gateway or on an older Claude Code.</li>
+          <li>Lanes never use it: lane-guard 1.8.0 blocks it in lanes, and pushes, merges, deploys and deletions stay separate visible steps.</li>
+        </ul>
+      </details>
       <details class="version-item">
         <summary><span class="release-version">v2.28.0</span><span class="release-date">November 30, 2026</span><span class="version-summary">Fewer duplicate tests: Claude extends the tests you already have before writing new ones.</span></summary>
         <ul class="release-list">

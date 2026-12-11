@@ -962,6 +962,28 @@
       "access": "Connects to Linear API to manage issues, projects, and cycles with your token"
     },
     {
+      "id": "trello",
+      "kind": "tool",
+      "title": "Trello MCP (official, browser sign-in)",
+      "why": "Trello configuration or environment key names detected",
+      "match": {
+        "files": [
+          ".trello/**",
+          "trello.json",
+          ".trellorc"
+        ],
+        "envKeys": [
+          "TRELLO_"
+        ]
+      },
+      "mcp": "trello",
+      "install": {
+        "command": "agentfleet config trello on"
+      },
+      "source": "https://support.atlassian.com/trello/docs/connect-trello-to-ai-assistants-with-trello-mcp/",
+      "access": "Official Atlassian remote server at https://mcp.trello.com/v1. Sign in through /mcp in your browser and choose authorized workspaces and permissions; no API key or Node.js required. Board data goes to Trello and your model provider. Reauthenticate to change workspace access or permissions. Main session only; confirm before changing boards, cards, comments or memberships. The MCP cannot return attachment files: run agentfleet trello login once (browser Allow, read-only, 30 days) and Claude fetches them with agentfleet trello fetch <card link>."
+    },
+    {
       "id": "atlassian",
       "kind": "plugin",
       "title": "Atlassian Jira & Confluence",
