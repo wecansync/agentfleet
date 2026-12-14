@@ -469,6 +469,18 @@ services:
             self.assertIn("never at production", suggs["strix"]["access"])
             self.assertIn("strix", {s["id"] for s in fleet_suggest.suggest(self.home, spec)})
             self.assertNotIn("strix", {s["id"] for s in fleet_suggest.suggest(self.home, lib)})
+            # The Well-Architected skill bundles share Strix's web/API match and pin one reviewed commit.
+            for wa_id, wa_dir in (("wa-security-skills", "cybersecurity/owasp-top10-asvs"),
+                                  ("wa-engineering-skills", "software-engineering/data-access-patterns")):
+                self.assertIn(wa_id, suggs)
+                self.assertEqual(suggs[wa_id]["kind"], "tool")
+                self.assertRegex(suggs[wa_id]["install"], r"fetch --quiet --depth 1 \S+ [0-9a-f]{40} ")
+                self.assertIn(f'cp -R "$d/skills/{wa_dir}" .claude/skills/', suggs[wa_id]["install"])
+                self.assertNotIn(wa_id, {s["id"] for s in fleet_suggest.suggest(self.home, lib)})
+            skill = api / ".claude" / "skills" / "owasp-top10-asvs"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: owasp-top10-asvs\n---\n", encoding="utf-8")
+            self.assertNotIn("wa-security-skills", {s["id"] for s in fleet_suggest.suggest(self.home, api)})
         with patch.object(fleet_suggest.shutil, "which", side_effect=lambda name: "/usr/local/bin/strix" if name == "strix" else None):
             self.assertNotIn("strix", {s["id"] for s in fleet_suggest.suggest(self.home, api)})
 

@@ -3,6 +3,12 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.31.0] - 2026-12-14
+
+### Added
+
+- `/fleet-suggest` offers two opt-in skill bundles from [drhazemali/well-architected](https://github.com/drhazemali/well-architected) (MIT) to web app and API projects, pinned to reviewed commit `47a3ceb` and copied into the project's `.claude/skills`: five security skills (OWASP Top 10 and ASVS, API authorization, injection defense, archive safety, AI red-teaming) and four engineering skills (resilience patterns, authorization design, data-access patterns with an N+1 checker, configuration management). Each ships offline Python checkers that read only the files passed to them. Their descriptions add about 600 and 700 tokens per session. The other categories, the `wa` CLI and its hooks are left out: they overlap lane-guard, agent-brain and existing suggestions, or cost tokens for niche topics.
+
 ## [2.30.0] - 2026-12-11
 
 ### Added

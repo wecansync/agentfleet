@@ -62,7 +62,7 @@
       <p class="lede">AgentFleet installs 19 native Claude Code subagents ("lanes"), each named for a role — plan, implement, review, test — never a model. Point it at your Claude subscription, an Anthropic API key, or any Anthropic-compatible gateway, and every lane gets the best-fit model automatically.</p>
 
       <p>One command installs and updates; a wizard configures everything.</p>
-      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.30.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 11, 2026</span> &middot; <a href="#changelog">What's new</a></p>
+      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.31.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 14, 2026</span> &middot; <a href="#changelog">What's new</a></p>
 
       <div class="tabs" id="install-tabs">
         <div role="tablist" aria-label="Operating system">
@@ -434,18 +434,25 @@ agentfleet save &lt;name&gt;       # name the current setup</code></pre>
 
     <div class="release-card">
       <div class="release-head">
-        <span class="release-version" data-latest-version>v2.30.0</span>
-        <span class="release-date" data-latest-date>December 11, 2026</span>
+        <span class="release-version" data-latest-version>v2.31.0</span>
+        <span class="release-date" data-latest-date>December 14, 2026</span>
       </div>
-      <p>Optional Trello integration, with credentials kept out of the bundle.</p>
+      <p>Opt-in architecture skills from Well-Architected, with checker scripts that turn a review into pass or fail.</p>
       <ul class="release-list">
-        <li><code class="il">agentfleet config trello on|off|status</code> registers Atlassian's official MCP server. Off by default; sign in through your browser, with no API key needed.</li>
-        <li><code class="il">/fleet-suggest</code> offers it to projects with Trello configuration. Choose workspace access during sign-in, reauthenticate to change scope, and confirm before changing boards or cards.</li>
+        <li><code class="il">/fleet-suggest</code> offers web and API projects five security skills (OWASP, API authorization, injection, archives, AI red-teaming) and four engineering skills (retries and timeouts, roles, N+1 queries, configuration).</li>
+        <li>Each is pinned to a reviewed commit, loads only when its topic comes up, and its checkers run offline.</li>
       </ul>
     </div>
 
     <h3 class="version-history-heading">Version history</h3>
     <div class="version-history">
+      <details class="version-item">
+        <summary><span class="release-version">v2.30.0</span><span class="release-date">December 11, 2026</span><span class="version-summary">Optional Trello integration, with credentials kept out of the bundle.</span></summary>
+        <ul class="release-list">
+          <li><code class="il">agentfleet config trello on|off|status</code> registers Atlassian's official MCP server. Off by default; sign in through your browser, with no API key needed.</li>
+          <li><code class="il">agentfleet trello fetch &lt;card link&gt;</code> downloads a card's attachments so Claude can read them.</li>
+        </ul>
+      </details>
       <details class="version-item">
         <summary><span class="release-version">v2.29.0</span><span class="release-date">December 6, 2026</span><span class="version-summary">An optional switch for Code Mode, with lanes kept out of it.</span></summary>
         <ul class="release-list">

@@ -1398,6 +1398,82 @@
       "source": "usestrix/strix",
       "access": "Installs the Apache-2.0 Strix CLI (pinned to 1.7.0) with pipx; it needs Python 3.12+ and a running Docker, and its first run pulls a sandbox image. It uses its own model key (STRIX_LLM and LLM_API_KEY), not your Claude subscription, and sends the code or app traffic it examines to that provider. It sends anonymous usage data unless STRIX_TELEMETRY=0 is set. A scan sends real attack traffic: point it only at a local or staging copy you own, never at production or someone else's site.",
       "template": "export STRIX_TELEMETRY=0, set STRIX_LLM and LLM_API_KEY, start Docker, then run strix --target ./ for the code or strix --target http://localhost:<port> for a local copy. Ask Claude before each run; results go to strix_runs/. pipx uninstall strix-agent removes it."
+    },
+    {
+      "id": "wa-security-skills",
+      "kind": "tool",
+      "title": "Well-Architected security skills (OWASP, API authorization, injection, archives, AI red-teaming)",
+      "why": "Web app or API project; five OWASP-grounded skills, each with an offline checker script (injection scanner, API authorization matrix, archive guard) that turns a review into a pass or fail",
+      "match": {
+        "files": [
+          "openapi.yaml",
+          "openapi.json",
+          "swagger.yaml",
+          "swagger.json",
+          "artisan",
+          "manage.py"
+        ],
+        "deps": [
+          "express",
+          "fastify",
+          "koa",
+          "hono",
+          "next",
+          "nuxt",
+          "@nestjs/core",
+          "laravel/framework",
+          "symfony/framework-bundle",
+          "django",
+          "fastapi",
+          "flask",
+          "rails"
+        ]
+      },
+      "skill": "owasp-top10-asvs",
+      "install": {
+        "command": "d=$(mktemp -d) && git -C \"$d\" init --quiet && git -C \"$d\" fetch --quiet --depth 1 https://github.com/drhazemali/well-architected 47a3cebabf5f4174e600334f9ba7b97cf53af5b7 && git -C \"$d\" checkout --quiet FETCH_HEAD && mkdir -p .claude/skills && cp -R \"$d/skills/cybersecurity/agentic-ai-red-teaming\" .claude/skills/ && cp -R \"$d/skills/cybersecurity/api-security\" .claude/skills/ && cp -R \"$d/skills/cybersecurity/compression-and-archive-security\" .claude/skills/ && cp -R \"$d/skills/cybersecurity/injection-defense\" .claude/skills/ && cp -R \"$d/skills/cybersecurity/owasp-top10-asvs\" .claude/skills/ && rm -rf \"$d\""
+      },
+      "source": "drhazemali/well-architected",
+      "access": "Copies five MIT-licensed skills (instructions plus small offline Python checkers, pinned to a reviewed commit) into this project's .claude/skills; each loads only when its topic comes up, and their descriptions add about 600 tokens per session. The checkers read only files you pass them and make no network calls. Needs Python 3 to run a checker.",
+      "template": "Ask Claude to review an endpoint or input path for injection or broken authorization; it runs the matching checker on a file you name. Delete the five folders from .claude/skills to remove them."
+    },
+    {
+      "id": "wa-engineering-skills",
+      "kind": "tool",
+      "title": "Well-Architected engineering skills (retries and timeouts, roles, N+1 queries, configuration)",
+      "why": "Web app or API project; four skills with offline checkers: retry storms and missing timeouts, role-permission drift, N+1 database queries, and risky configuration",
+      "match": {
+        "files": [
+          "openapi.yaml",
+          "openapi.json",
+          "swagger.yaml",
+          "swagger.json",
+          "artisan",
+          "manage.py"
+        ],
+        "deps": [
+          "express",
+          "fastify",
+          "koa",
+          "hono",
+          "next",
+          "nuxt",
+          "@nestjs/core",
+          "laravel/framework",
+          "symfony/framework-bundle",
+          "django",
+          "fastapi",
+          "flask",
+          "rails"
+        ]
+      },
+      "skill": "resilience-patterns",
+      "install": {
+        "command": "d=$(mktemp -d) && git -C \"$d\" init --quiet && git -C \"$d\" fetch --quiet --depth 1 https://github.com/drhazemali/well-architected 47a3cebabf5f4174e600334f9ba7b97cf53af5b7 && git -C \"$d\" checkout --quiet FETCH_HEAD && mkdir -p .claude/skills && cp -R \"$d/skills/software-engineering/resilience-patterns\" .claude/skills/ && cp -R \"$d/skills/software-engineering/authorization-design\" .claude/skills/ && cp -R \"$d/skills/software-engineering/data-access-patterns\" .claude/skills/ && cp -R \"$d/skills/software-engineering/configuration-management\" .claude/skills/ && rm -rf \"$d\""
+      },
+      "source": "drhazemali/well-architected",
+      "access": "Copies four MIT-licensed skills (instructions plus small offline Python checkers, pinned to a reviewed commit) into this project's .claude/skills; each loads only when its topic comes up, and their descriptions add about 700 tokens per session. The checkers read only files you pass them and make no network calls. Needs Python 3 to run a checker.",
+      "template": "Ask Claude about retries, a slow list page, role permissions or a config change; it maps the case to a small YAML file and runs the matching checker. Delete the four folders from .claude/skills to remove them."
     }
   ]
 }
