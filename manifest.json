@@ -14,42 +14,7 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "0bc8fb7adb891174c8e59cbf1307401d397424b198cf2ab985c932ad244a8380",
-      "mode": "0o644"
-    },
-    {
-      "path": ".playwright-mcp/.gitignore",
-      "sha256": "cdbcae15105d6b781e620813c79c7e868740d4e9cc53ce6f5fcbbc12387adf4b",
-      "mode": "0o644"
-    },
-    {
-      "path": ".playwright-mcp/console-2026-12-11T14-23-51-552Z.log",
-      "sha256": "048f3eaffcd7ef533a3b86d8ee719dc99c80e0e7d07efbf0d83de79c5091b3d3",
-      "mode": "0o644"
-    },
-    {
-      "path": ".playwright-mcp/console-2026-12-11T14-24-19-783Z.log",
-      "sha256": "b4df8b401823b6dcc93582423009498fe535687fc83f818faf6c0fe1a66ca925",
-      "mode": "0o644"
-    },
-    {
-      "path": ".playwright-mcp/page-2026-12-11T14-23-52-107Z.yml",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "mode": "0o644"
-    },
-    {
-      "path": ".playwright-mcp/page-2026-12-11T14-24-06-312Z.yml",
-      "sha256": "a61a3540662e5854247ba4faafd80962579ba2b7e02e545be5c68819b1a0b4b4",
-      "mode": "0o644"
-    },
-    {
-      "path": ".playwright-mcp/page-2026-12-11T14-24-14-486Z.yml",
-      "sha256": "450641cc9f589bfea636adf35e01d6effb6462b574535f563dfef789797f1914",
-      "mode": "0o644"
-    },
-    {
-      "path": ".playwright-mcp/page-2026-12-11T14-24-20-180Z.yml",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "6e382d0d72981477c962acc482e030c8badb583b608cec5aa2a3a0a4f8cc9b79",
       "mode": "0o644"
     },
     {
