@@ -1,6 +1,6 @@
 {
   "format": "claude-agents-config.bundle.v1",
-  "version": "2.30.0",
+  "version": "2.31.0",
   "files": [
     {
       "path": ".agentfleet-ci",
@@ -18,8 +18,43 @@
       "mode": "0o644"
     },
     {
+      "path": ".playwright-mcp/.gitignore",
+      "sha256": "cdbcae15105d6b781e620813c79c7e868740d4e9cc53ce6f5fcbbc12387adf4b",
+      "mode": "0o644"
+    },
+    {
+      "path": ".playwright-mcp/console-2026-12-11T14-23-51-552Z.log",
+      "sha256": "048f3eaffcd7ef533a3b86d8ee719dc99c80e0e7d07efbf0d83de79c5091b3d3",
+      "mode": "0o644"
+    },
+    {
+      "path": ".playwright-mcp/console-2026-12-11T14-24-19-783Z.log",
+      "sha256": "b4df8b401823b6dcc93582423009498fe535687fc83f818faf6c0fe1a66ca925",
+      "mode": "0o644"
+    },
+    {
+      "path": ".playwright-mcp/page-2026-12-11T14-23-52-107Z.yml",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "0o644"
+    },
+    {
+      "path": ".playwright-mcp/page-2026-12-11T14-24-06-312Z.yml",
+      "sha256": "a61a3540662e5854247ba4faafd80962579ba2b7e02e545be5c68819b1a0b4b4",
+      "mode": "0o644"
+    },
+    {
+      "path": ".playwright-mcp/page-2026-12-11T14-24-14-486Z.yml",
+      "sha256": "450641cc9f589bfea636adf35e01d6effb6462b574535f563dfef789797f1914",
+      "mode": "0o644"
+    },
+    {
+      "path": ".playwright-mcp/page-2026-12-11T14-24-20-180Z.yml",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "0o644"
+    },
+    {
       "path": "CHANGELOG.md",
-      "sha256": "6c19bd0f3bd420d10e8950912ca65114550a9c4e9c70e1a15dcfcda4876ad207",
+      "sha256": "a9d4b6cf975e910a486154654c4db213020214adcd5de6b9e6f646b84306b65a",
       "mode": "0o644"
     },
     {
@@ -39,12 +74,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "171dc3e671cffff3f47698832667aee6bf4a4939087d2b0dd769d8c3fc5de623",
+      "sha256": "db53eb0c3f4e7c77740705ab1ce1a82357175bc6d110e4ce3566647ac76a68ee",
       "mode": "0o644"
     },
     {
       "path": "VERSION",
-      "sha256": "67ce27b9d37918f67dd61a9c311065172a9b9fdacd653834f85328c8db5e386e",
+      "sha256": "7e2155345a494d7523063f6327eef1b4afb2b6e8275ab6f2f2addec78432dd28",
       "mode": "0o644"
     },
     {
@@ -189,7 +224,7 @@
     },
     {
       "path": "config/suggestions.json",
-      "sha256": "98cdb5ff773c53483acdb82b53f5da36c2c119a3f2755470f36f9a13775723d8",
+      "sha256": "ae629a587856d9ac4b3a8d34a9b1f86de8b8764f2fb3193901d6863a8192644d",
       "mode": "0o644"
     },
     {
@@ -789,7 +824,7 @@
     },
     {
       "path": "tests/test_suggest.py",
-      "sha256": "016887111e5d9ea5e4da22e7ebe32d2fc63126cd8271904b87b46c348c9cf90f",
+      "sha256": "e1b9093f32f5f505dc5f411d403ac28dfa9fa6b280bf39950019054ca108c899",
       "mode": "0o644"
     },
     {
