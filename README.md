@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.31.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.32.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -210,6 +210,13 @@ Board data is sent to Trello and enters the current model conversation. `off`
 removes only the Trello user registration, not necessarily its OAuth grant;
 revoke access in your Atlassian account to withdraw authorization. `/fleet-suggest`
 offers it when Trello configuration or `TRELLO_` environment key names are found.
+
+The bundled `fleet-trello` skill gives Claude the working rules: read the whole
+card (description, comments, activity, labels, members, attachments, related
+cards) before acting; show every change and wait for your OK; never move cards
+between lists, change members, labels or due dates unless asked; and write
+descriptions and comments for non-developers, with no technical details and no
+time estimates unless you ask for them.
 
 #### Reading card attachments
 

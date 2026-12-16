@@ -1,6 +1,6 @@
 {
   "format": "claude-agents-config.bundle.v1",
-  "version": "2.31.0",
+  "version": "2.32.0",
   "files": [
     {
       "path": ".agentfleet-ci",
@@ -19,7 +19,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "a9d4b6cf975e910a486154654c4db213020214adcd5de6b9e6f646b84306b65a",
+      "sha256": "e4a72272c1a42460ee46afef8a0651143cfb21d1dbfff87bb74d380ad0ef1e7d",
       "mode": "0o644"
     },
     {
@@ -39,12 +39,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "db53eb0c3f4e7c77740705ab1ce1a82357175bc6d110e4ce3566647ac76a68ee",
+      "sha256": "fce8e6ab1bd5b583bcdbae8266dfe1a9c1e960ade99fa559ee45a9f802fa4cec",
       "mode": "0o644"
     },
     {
       "path": "VERSION",
-      "sha256": "7e2155345a494d7523063f6327eef1b4afb2b6e8275ab6f2f2addec78432dd28",
+      "sha256": "517704bed2d40bffffbcdc705d8f7c506abc500923b022122ae19b1fc3889374",
       "mode": "0o644"
     },
     {
@@ -164,12 +164,12 @@
     },
     {
       "path": "bin/install.py",
-      "sha256": "cf30597e5cce62d8852c21f8e361987df7f946efc49504198190385d15dd43e4",
+      "sha256": "816325244127ecea4204e5ce2532005ccfd858aacbe4ad47fe40952e50ae6a63",
       "mode": "0o755"
     },
     {
       "path": "config/agentfleet.md",
-      "sha256": "5687c8053ecc1e19fc98dc21c15e0413d32ef66934d86dda6fc07835a34260d8",
+      "sha256": "0f47d556994ffd2a00ff99f42915703546c035fdf10362340f9feddb324e67be",
       "mode": "0o644"
     },
     {
@@ -189,7 +189,7 @@
     },
     {
       "path": "config/suggestions.json",
-      "sha256": "ae629a587856d9ac4b3a8d34a9b1f86de8b8764f2fb3193901d6863a8192644d",
+      "sha256": "08674470377e40472a9cbedaacd3eb05648809e18919d87dbb2eb1dddeecde50",
       "mode": "0o644"
     },
     {
@@ -633,6 +633,11 @@
       "mode": "0o644"
     },
     {
+      "path": "skills/fleet-trello/SKILL.md",
+      "sha256": "a7bda9410b74254cb4c8ae9ef2e1e5f7e84560f49418b6c14035ef54eeea33dc",
+      "mode": "0o644"
+    },
+    {
       "path": "tests/fixtures/agentfleet-2.15.0-policy.md",
       "sha256": "e53e9522c2c266252395106261dc02d5ce956bb41edbf084e01b89bf22b47420",
       "mode": "0o644"
@@ -684,7 +689,7 @@
     },
     {
       "path": "tests/test_install_220.py",
-      "sha256": "ab02297e32f542009fb312ee34f024c3cef88dd4471aad90570ccb6d1d085cfe",
+      "sha256": "515b9dabe556a936fcd78a1cc9669912a9947eacb71f2675a48961f09daa45eb",
       "mode": "0o644"
     },
     {
@@ -789,7 +794,7 @@
     },
     {
       "path": "tests/test_suggest.py",
-      "sha256": "e1b9093f32f5f505dc5f411d403ac28dfa9fa6b280bf39950019054ca108c899",
+      "sha256": "819c992e22b4d80d4da6e095365a4aefebed017822dadc9a65713c0fa2d7109d",
       "mode": "0o644"
     },
     {
@@ -819,7 +824,7 @@
     },
     {
       "path": "tests/test_work_style.py",
-      "sha256": "2d12c16f02ec8322fb0bbed766758a53b00ad996a831377a702821509a471309",
+      "sha256": "e7eb2c34a11a56bf9ee5d4b695e73361323e5bdf2d196ca7724991190ddea9b3",
       "mode": "0o644"
     },
     {

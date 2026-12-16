@@ -365,13 +365,21 @@ services:
         small.mkdir()
         (small / "app.py").write_text("x = 1\n", encoding="utf-8")
         self.assertNotIn("egm", {s["id"] for s in fleet_suggest.suggest(self.home, small)})
+        self.assertNotIn("aidlc", {s["id"] for s in fleet_suggest.suggest(self.home, small)})
         designs = self.root / "designed_app"
         (designs / "docs" / "designs").mkdir(parents=True)
         (designs / "docs" / "designs" / "webhooks.md").write_text("# Webhooks\n", encoding="utf-8")
-        suggs = {s["id"]: s for s in fleet_suggest.suggest(self.home, designs)}
+        with patch.object(fleet_suggest.shutil, "which", return_value=None):
+            suggs = {s["id"]: s for s in fleet_suggest.suggest(self.home, designs)}
         self.assertIn("egm", suggs)
         self.assertEqual(suggs["egm"]["kind"], "tool")
         self.assertIn("claude plugin install egm@egm", suggs["egm"]["install"])
+        # AI-DLC shares EGM's match, pins its installer to a release checksum, and hides once `aidlc` is on PATH.
+        self.assertIn("aidlc", suggs)
+        self.assertRegex(suggs["aidlc"]["install"], r'echo "[0-9a-f]{64}  \$d/install\.sh" \| sha256sum -c')
+        self.assertIn("--version 2.12.0", suggs["aidlc"]["install"])
+        with patch.object(fleet_suggest.shutil, "which", side_effect=lambda n: "/usr/local/bin/aidlc" if n == "aidlc" else None):
+            self.assertNotIn("aidlc", {s["id"] for s in fleet_suggest.suggest(self.home, designs)})
         self.installed_plugins_file.write_text(json.dumps({"version": 2, "plugins": {"egm@egm": [{"scope": "user"}]}}),
                                                encoding="utf-8")
         self.assertNotIn("egm", {s["id"] for s in fleet_suggest.suggest(self.home, designs)})

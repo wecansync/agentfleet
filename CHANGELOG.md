@@ -3,6 +3,15 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.32.0] - 2026-12-16
+
+### Added
+
+- Policy rule "Acceptance checks", adapted from AWS's AI-DLC: before building a large feature, Claude states its outcome, what is out of scope and the checks that prove it, gets them agreed with the plan, and reports each check's result at the end. When it takes a shorter path, it says what it leaves out and why.
+- AWS AI-DLC (`awslabs/aidlc-workflows`, MIT-0) as a fourth option for large work, named only when installed, and as an opt-in `/fleet-suggest` entry for large repositories or repositories with design documents. The installer is pinned to v2.12.0 and checked against its SHA-256 before it runs. Its operations phase, dashboard and Chorus server are left out.
+- Policy rule "Tools for the task": when Claude starts work in a project it runs `agentfleet suggest` once and, if a suggestion clearly helps the requested task, offers at most two (what each adds, its access line, a recommendation). It installs or enables only what the user picks, and dismisses declined ones so they are not offered again.
+- Bundled skill `fleet-trello`: rules for working on Trello cards. Read the description, comments, activity, labels, members, attachments and related cards before acting; show every change and wait for approval; never move cards, change members, labels or due dates, or delete anything unless asked; write descriptions and comments for non-developers, without technical details or time estimates unless asked.
+
 ## [2.31.0] - 2026-12-14
 
 ### Added

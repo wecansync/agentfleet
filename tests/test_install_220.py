@@ -202,11 +202,13 @@ class Install220Tests(unittest.TestCase):
         fleet_suggest = home / ".claude" / "fleet_suggest.py"
         fleet_suggestions = home / ".claude" / "fleet-suggestions.json"
         skill_md = home / ".claude" / "skills" / "fleet-suggest" / "SKILL.md"
+        trello_md = home / ".claude" / "skills" / "fleet-trello" / "SKILL.md"
 
         self.assertTrue(fleet_watch.is_file())
         self.assertTrue(fleet_suggest.is_file())
         self.assertTrue(fleet_suggestions.is_file())
         self.assertTrue(skill_md.is_file())
+        self.assertIn("name: fleet-trello", trello_md.read_text(encoding="utf-8"))
 
         if os.name != "nt":
             self.assertTrue(bool(fleet_watch.stat().st_mode & 0o111))
@@ -223,6 +225,7 @@ class Install220Tests(unittest.TestCase):
         self.assertFalse(fleet_suggestions.exists())
         self.assertFalse(skill_md.exists())
         self.assertFalse((home / ".claude" / "skills" / "fleet-suggest").exists())
+        self.assertFalse((home / ".claude" / "skills" / "fleet-trello").exists())
 
     def test_lane_guard_registered_on_fresh_install(self):
         home = self.home_for()
