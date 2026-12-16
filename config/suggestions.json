@@ -1294,6 +1294,27 @@
       "template": "Start a new session, then for a feature with consequential decisions run /egm:egm-brainstorm <idea>, /egm:egm-draft, and /egm:egm-review <draft path>. Skip it for small fixes. /egm:egm-drift-report compares design documents with the current code. claude plugin uninstall egm@egm removes it."
     },
     {
+      "id": "aidlc",
+      "kind": "tool",
+      "title": "AWS AI-DLC (agreed scope, plan and approvals kept on disk for long features)",
+      "why": "Large project or design documents found; AI-DLC walks a feature from idea through requirements, plan and build with approvals at each stage, and keeps that record in the repository so any session or teammate can resume it",
+      "match": {
+        "files": [
+          "docs/designs/*",
+          "docs/design/*",
+          "docs/adr/*"
+        ],
+        "minFiles": 300
+      },
+      "command": "aidlc",
+      "install": {
+        "command": "d=$(mktemp -d) && { curl -fsSL https://github.com/awslabs/aidlc-workflows/releases/download/v2.12.0/install.sh -o \"$d/install.sh\" && echo \"4d313bd70b3705e49cb94042c3d172d8641b0b16dab3fa9f6a65b1f647e137cc  $d/install.sh\" | sha256sum -c --quiet || { rm -rf \"$d\"; false; }; } && sh \"$d/install.sh\" --version 2.12.0; s=$?; rm -rf \"$d\"; [ $s -eq 0 ] && \"$HOME/.local/bin/aidlc\" config --harness claude"
+      },
+      "source": "awslabs/aidlc-workflows",
+      "access": "Installs AWS's MIT-0 aidlc command (v2.12.0, the installer checked against its published checksum; the installer verifies each binary) into ~/.local/bin, then sets up this project for Claude Code. In the project it adds an aidlc/ folder for per-feature state and audit files, and skills, rules and hooks under .claude/ (including .claude/settings.json); review the hooks, and review the state files for sensitive details before committing. Each stage asks for approval, so a full run costs many turns and tokens: use it for large features, not small fixes. It does not deploy anything or need an AWS account.",
+      "template": "Start a new session and run /aidlc with the feature you want. Approve or change the stages it proposes to run or skip, then the scope, the plan and the diff with its test evidence. Remove ~/.local/bin/aidlc and ~/.local/share/aidlc to uninstall."
+    },
+    {
       "id": "security-audit",
       "kind": "tool",
       "title": "Security Audit (Cloudflare's multi-phase security audit skill)",

@@ -795,7 +795,7 @@ def validate_bundle(bundle: Path) -> tuple[dict, str]:
         PROVIDER_POLICY_PATH, PROVIDER_CATALOG_MODULE, RECONCILE_SCRIPT, INSTRUCTIONS_SCRIPT, AGENT_BRAIN_SCRIPT,
         "scripts/fleet_watch.py", "scripts/fleet_suggest.py", "scripts/fleet_configure.py", "scripts/context_mode.py",
         "scripts/computer_use.py", "scripts/plugin_toggle.py", "scripts/local_ci.py", "scripts/trello_attachments.py", "scripts/provider_usage.py",
-        "config/suggestions.json", "skills/fleet-suggest/SKILL.md",
+        "config/suggestions.json", "skills/fleet-suggest/SKILL.md", "skills/fleet-trello/SKILL.md",
     ):
         if not (bundle / rel).is_file():
             fail(f"bundle is incomplete; missing required source file {bundle / rel}")
@@ -3077,6 +3077,7 @@ def managed_specs(
     add(claude / "fleet-suggestions.json", source_bytes(bundle, "config/suggestions.json"), 0o644, "home:.claude/fleet-suggestions.json")
     add(claude / "skills" / "fleet-setup" / "SKILL.md", source_bytes(bundle, "skills/fleet-setup/SKILL.md"), 0o644, "home:.claude/skills/fleet-setup/SKILL.md")
     add(claude / "skills" / "fleet-suggest" / "SKILL.md", source_bytes(bundle, "skills/fleet-suggest/SKILL.md"), 0o644, "home:.claude/skills/fleet-suggest/SKILL.md")
+    add(claude / "skills" / "fleet-trello" / "SKILL.md", source_bytes(bundle, "skills/fleet-trello/SKILL.md"), 0o644, "home:.claude/skills/fleet-trello/SKILL.md")
     add(fleet / "provider-policy.json", policy_data, 0o644, "config:provider-policy.json")
     add(fleet / "config.json", fleet_bytes, 0o644, "config:delegate-fleet.json")
     add(claude / "fleet.json", fleet_bytes, 0o644, "home:.claude/fleet.json")
@@ -4309,7 +4310,7 @@ def _uninstall_locked(args: argparse.Namespace, bundle: Path, dry: bool, home: P
         for directory in (store / "secrets", store / "profiles", store):
             if directory.is_dir() and not directory.is_symlink() and not any(directory.iterdir()):
                 directory.rmdir()
-        for skill_dir in (home / ".claude" / "skills" / "fleet-suggest", home / ".claude" / "skills" / "fleet-setup", home / ".claude" / "skills"):
+        for skill_dir in (home / ".claude" / "skills" / "fleet-suggest", home / ".claude" / "skills" / "fleet-setup", home / ".claude" / "skills" / "fleet-trello", home / ".claude" / "skills"):
             if skill_dir.is_dir() and not skill_dir.is_symlink() and not any(skill_dir.iterdir()):
                 skill_dir.rmdir()
         if store_files:
