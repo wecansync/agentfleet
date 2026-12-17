@@ -62,7 +62,7 @@
       <p class="lede">AgentFleet installs 19 native Claude Code subagents ("lanes"), each named for a role — plan, implement, review, test — never a model. Point it at your Claude subscription, an Anthropic API key, or any Anthropic-compatible gateway, and every lane gets the best-fit model automatically.</p>
 
       <p>One command installs and updates; a wizard configures everything.</p>
-      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.32.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 16, 2026</span> &middot; <a href="#changelog">What's new</a></p>
+      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.33.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 17, 2026</span> &middot; <a href="#changelog">What's new</a></p>
 
       <div class="tabs" id="install-tabs">
         <div role="tablist" aria-label="Operating system">
@@ -434,20 +434,28 @@ agentfleet save &lt;name&gt;       # name the current setup</code></pre>
 
     <div class="release-card">
       <div class="release-head">
-        <span class="release-version" data-latest-version>v2.32.0</span>
-        <span class="release-date" data-latest-date>December 16, 2026</span>
+        <span class="release-version" data-latest-version>v2.33.0</span>
+        <span class="release-date" data-latest-date>December 17, 2026</span>
       </div>
-      <p>Agreed acceptance checks for large features, AWS AI-DLC as an option, and working rules for Trello.</p>
+      <p>Claude can now upload files to Trello cards and assign board members, after you approve each change.</p>
       <ul class="release-list">
-        <li>Before building a large feature, Claude states the outcome, what is out of scope and the checks that prove it, and reports each result at the end.</li>
-        <li>AWS AI-DLC is offered for large features and named as an option when installed, pinned to a checked release.</li>
-        <li>While working, Claude checks <code class="il">agentfleet suggest</code> once and asks before installing a tool that would help the task.</li>
-        <li>New <code class="il">fleet-trello</code> skill: read the whole card first, ask before any change, and write for non-developers without technical details or time estimates.</li>
+        <li><code class="il">agentfleet trello attach</code> uploads a file to a card, and <code class="il">agentfleet trello assign</code> adds a board member. The official Trello MCP does neither.</li>
+        <li>Both need write access, granted once with <code class="il">agentfleet trello login --write</code>; a read-only connection refuses them.</li>
+        <li>lane-guard 1.9.0 keeps both commands out of lanes, so only the main session runs them, after you approve the exact file or member.</li>
       </ul>
     </div>
 
     <h3 class="version-history-heading">Version history</h3>
     <div class="version-history">
+      <details class="version-item">
+        <summary><span class="release-version">v2.32.0</span><span class="release-date">December 16, 2026</span><span class="version-summary">Agreed acceptance checks for large features, AWS AI-DLC as an option, and working rules for Trello.</span></summary>
+        <ul class="release-list">
+          <li>Before building a large feature, Claude states the outcome, what is out of scope and the checks that prove it, and reports each result at the end.</li>
+          <li>AWS AI-DLC is offered for large features and named as an option when installed, pinned to a checked release.</li>
+          <li>While working, Claude checks <code class="il">agentfleet suggest</code> once and asks before installing a tool that would help the task.</li>
+          <li>New <code class="il">fleet-trello</code> skill: read the whole card first, ask before any change, and write for non-developers without technical details or time estimates.</li>
+        </ul>
+      </details>
       <details class="version-item">
         <summary><span class="release-version">v2.31.0</span><span class="release-date">December 14, 2026</span><span class="version-summary">Opt-in architecture skills from Well-Architected, with checker scripts that turn a review into pass or fail.</span></summary>
         <ul class="release-list">

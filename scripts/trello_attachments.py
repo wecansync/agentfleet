@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Download Trello card attachments with the user's own read-only consent.
+"""Download Trello card attachments, and with write consent upload files and assign members.
 
 Trello's official MCP lists attachments but cannot return their bytes. This helper
 connects once through Trello's browser consent page (no key or token to create),
-keeps a read-only token for 30 days in one private file, and downloads a card's
-uploaded attachments so Claude can read them.
+keeps a read-only token (or read and write, with --write) for 30 days in one
+private file, downloads a card's uploaded attachments so Claude can read them,
+and with write access uploads files and assigns board members.
 """
 from __future__ import annotations
 
@@ -38,6 +39,9 @@ TOKEN_DAYS = 30
 LOGIN_SECONDS = 600
 DEFAULT_MAX_MB = 25
 MAX_FILES = 50
+# Trello's own upload limits: 10 MB on free workspaces, 250 MB on paid ones.
+MAX_UPLOAD_MB = 250
+MEMBER_RE = re.compile(r"[a-z0-9_]{3,100}")
 CREDENTIALS = ".claude/trello-attachments.json"
 TOKEN_RE = re.compile(r"[A-Za-z0-9]{32,128}")
 CARD_RE = re.compile(r"[A-Za-z0-9]{8}|[0-9a-f]{24}")
@@ -69,10 +73,10 @@ def load_credentials(home: Path) -> dict | None:
     return data
 
 
-def save_credentials(home: Path, token: str, username: str) -> None:
+def save_credentials(home: Path, token: str, username: str, scope: str = "read") -> None:
     path = credentials_path(home)
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps({"token": token, "username": username,
+    payload = json.dumps({"token": token, "username": username, "scope": scope,
                           "expires_at": int(time.time()) + TOKEN_DAYS * 86400}).encode()
     temp = path.with_name(path.name + f".{secrets.token_hex(4)}.tmp")
     fd = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -85,16 +89,20 @@ def save_credentials(home: Path, token: str, username: str) -> None:
             temp.unlink()
 
 
-def api(method: str, path: str, token: str, query: dict | None = None):
+def api(method: str, path: str, token: str, query: dict | None = None,
+        data: bytes | None = None, content_type: str | None = None, timeout: float = 30):
     """Call the Trello API. The credentials go only to api.trello.com over HTTPS."""
     url = f"https://{API_HOST}{path}"
     if query:
         url += "?" + urllib.parse.urlencode(query)
-    request = urllib.request.Request(url, method=method, headers={
+    headers = {
         "User-Agent": "agentfleet-trello-attachments",
         "Authorization": f'OAuth oauth_consumer_key="{API_KEY}", oauth_token="{token}"',
-    })
-    return _OPENER.open(request, timeout=30)
+    }
+    if content_type:
+        headers["Content-Type"] = content_type
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    return _OPENER.open(request, timeout=timeout)
 
 
 def explain(error: urllib.error.HTTPError) -> str:
@@ -110,9 +118,10 @@ def explain(error: urllib.error.HTTPError) -> str:
     return f"Trello returned HTTP {code}."
 
 
-def get_json(path: str, token: str, query: dict | None = None):
+def get_json(path: str, token: str, query: dict | None = None, method: str = "GET",
+             data: bytes | None = None, content_type: str | None = None, timeout: float = 30):
     try:
-        with api("GET", path, token, query) as response:
+        with api(method, path, token, query, data, content_type, timeout) as response:
             return json.loads(response.read(2_000_000))
     except urllib.error.HTTPError as error:
         raise HelperError(explain(error)) from None
@@ -199,17 +208,29 @@ def download(card: str, item: dict, token: str, directory: Path, limit: int) -> 
     return target
 
 
-def cmd_fetch(args: argparse.Namespace, home: Path) -> int:
+def connected_token(home: Path, write: bool = False) -> str:
     creds = load_credentials(home)
+    login = "agentfleet trello login" + (" --write" if write else "")
     if not creds:
-        raise HelperError("Not connected to Trello. Run: agentfleet trello login")
+        raise HelperError(f"Not connected to Trello. Run: {login}")
     if expiry(creds) < time.time():
-        raise HelperError("The Trello connection expired. Run: agentfleet trello login")
-    token = creds["token"]
-    card = parse_card(args.card)
-    card_id = get_json(f"/1/cards/{card}", token, {"fields": "id"}).get("id", "")
-    if not CARD_RE.fullmatch(str(card_id)):
+        raise HelperError(f"The Trello connection expired. Run: {login}")
+    if write and creds.get("scope") != "read,write":
+        raise HelperError("The Trello connection is read-only. To allow uploads and assignments, run: "
+                          "agentfleet trello login --write")
+    return creds["token"]
+
+
+def resolve_card(token: str, value: str, fields: str = "id") -> dict:
+    card = get_json(f"/1/cards/{parse_card(value)}", token, {"fields": fields})
+    if not isinstance(card, dict) or not re.fullmatch(r"[0-9a-f]{24}", str(card.get("id", ""))):
         raise HelperError("Trello returned an unexpected card id.")
+    return card
+
+
+def cmd_fetch(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    card_id = resolve_card(token, args.card)["id"]
     items = get_json(f"/1/cards/{card_id}/attachments", token, {"fields": "id,name,fileName,bytes,isUpload,url"})
     if not isinstance(items, list):
         raise HelperError("Trello returned an unexpected attachment list.")
@@ -238,6 +259,64 @@ def cmd_fetch(args: argparse.Namespace, home: Path) -> int:
     if links:
         print(f"{len(links)} link attachment(s) are not downloaded.")
     return 1 if failed else 0
+
+
+def multipart(name: str, content: bytes) -> tuple[bytes, str]:
+    boundary = "agentfleet" + secrets.token_hex(16)
+    head = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\n{name}\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
+            "Content-Type: application/octet-stream\r\n\r\n").encode()
+    return b"".join((head, content, f"\r\n--{boundary}--\r\n".encode())), f"multipart/form-data; boundary={boundary}"
+
+
+def cmd_attach(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    path = Path(args.file).expanduser()
+    if not path.is_file():
+        raise HelperError(f"Not a file: {clean(path)}")
+    size = path.stat().st_size
+    if size == 0 or size > MAX_UPLOAD_MB * 1_000_000:
+        raise HelperError(f"The file must be between 1 byte and {MAX_UPLOAD_MB} MB (free Trello workspaces allow 10 MB).")
+    name = re.sub(r'[\x00-\x1f\x7f/\\"]', "_", args.name or path.name)[:200] or "attachment"
+    card = resolve_card(token, args.card, "id,name")
+    limit = MAX_UPLOAD_MB * 1_000_000
+    try:
+        with path.open("rb") as handle:
+            content = handle.read(limit + 1)
+    except OSError as error:
+        raise HelperError(f"Could not read the file: {error.strerror}") from None
+    if not content or len(content) > limit:
+        raise HelperError(f"The file must be between 1 byte and {MAX_UPLOAD_MB} MB (free Trello workspaces allow 10 MB).")
+    size = len(content)
+    body, content_type = multipart(name, content)
+    result = get_json(f"/1/cards/{card['id']}/attachments", token, method="POST",
+                      data=body, content_type=content_type, timeout=300)
+    if not isinstance(result, dict) or not result.get("id"):
+        raise HelperError("Trello did not confirm the upload.")
+    print(f"attached {clean(name)} ({size} bytes) to card \"{clean(card.get('name', ''))}\"")
+    return 0
+
+
+def cmd_assign(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    username = args.member.strip().lstrip("@").lower()
+    if not MEMBER_RE.fullmatch(username):
+        raise HelperError("Give the member's Trello username, such as @jane or jane.")
+    card = resolve_card(token, args.card, "id,name,idBoard,idMembers")
+    if not re.fullmatch(r"[0-9a-f]{24}", str(card.get("idBoard", ""))):
+        raise HelperError("Trello returned an unexpected board id.")
+    members = get_json(f"/1/boards/{card['idBoard']}/members", token, {"fields": "username,fullName"})
+    match = next((m for m in members if isinstance(m, dict) and str(m.get("username", "")).lower() == username), None) \
+        if isinstance(members, list) else None
+    if not match or not re.fullmatch(r"[0-9a-f]{24}", str(match.get("id", ""))):
+        raise HelperError(f"@{username} is not a member of this card's board. Only board members can be assigned.")
+    title = clean(card.get("name", ""))
+    if match["id"] in (card.get("idMembers") or []):
+        print(f"@{username} is already on card \"{title}\"")
+        return 0
+    get_json(f"/1/cards/{card['id']}/idMembers", token, {"value": match["id"]}, method="POST")
+    print(f"assigned @{username} ({clean(match.get('fullName', ''))}) to card \"{title}\"")
+    return 0
 
 
 class _LoginServer(http.server.HTTPServer):
@@ -345,16 +424,21 @@ def bind_server(secret: str) -> _LoginServer:
 
 
 def cmd_login(args: argparse.Namespace, home: Path) -> int:
+    scope = "read,write" if args.write else "read"
     secret = secrets.token_urlsafe(32)
     server = bind_server(secret)
     url = "https://trello.com/1/authorize?" + urllib.parse.urlencode({
-        "key": API_KEY, "scope": "read", "expiration": f"{TOKEN_DAYS}days", "response_type": "token",
+        "key": API_KEY, "scope": scope, "expiration": f"{TOKEN_DAYS}days", "response_type": "token",
         "callback_method": "fragment", "name": APP_NAME,
         "return_url": f"http://localhost:{server.port}/callback/{secret}",
     })
     print("Open this page in the browser on this computer and click Allow:")
     print(url)
-    print("Access is read-only for your boards and workspaces, for 30 days. Revoke it any time with: agentfleet trello logout")
+    if args.write:
+        print("Access is read and write for your boards and workspaces, for 30 days, so attachments can be uploaded and "
+              "members assigned. Revoke it any time with: agentfleet trello logout")
+    else:
+        print("Access is read-only for your boards and workspaces, for 30 days. Revoke it any time with: agentfleet trello logout")
     if not args.no_browser:
         try:
             webbrowser.open(url)
@@ -373,8 +457,9 @@ def cmd_login(args: argparse.Namespace, home: Path) -> int:
     username = me.get("username") if isinstance(me, dict) else None
     if not isinstance(username, str):
         raise HelperError("Trello did not confirm the account. Run the login again.")
-    save_credentials(home, server.token, username)
-    print(f"Connected to Trello as @{username}. Attachments can now be fetched: agentfleet trello fetch <card link>")
+    save_credentials(home, server.token, username, scope)
+    print(f"Connected to Trello as @{username}" + (" with write access." if args.write else " (read-only).")
+          + " Attachments can now be fetched: agentfleet trello fetch <card link>")
     return 0
 
 
@@ -387,7 +472,8 @@ def cmd_status(args: argparse.Namespace, home: Path) -> int:
     if left <= 0:
         print(f"expired for @{creds.get('username', '?')} (run: agentfleet trello login)")
     else:
-        print(f"connected as @{creds.get('username', '?')}, expires in {left // 86400} day(s)")
+        access = "read and write" if creds.get("scope") == "read,write" else "read-only"
+        print(f"connected as @{creds.get('username', '?')} ({access}), expires in {left // 86400} day(s)")
     return 0
 
 
@@ -411,14 +497,22 @@ def cmd_logout(args: argparse.Namespace, home: Path) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agentfleet trello", description="Download Trello card attachments for Claude to read.")
+    parser = argparse.ArgumentParser(prog="agentfleet trello", description="Read Trello card attachments, and with write access upload files and assign members.")
     sub = parser.add_subparsers(dest="action", required=True)
-    login = sub.add_parser("login", help="connect through Trello's browser consent page (read-only, 30 days)")
+    login = sub.add_parser("login", help="connect through Trello's browser consent page (read-only, or read and write with --write; 30 days)")
     login.add_argument("--no-browser", action="store_true", help="print the link without opening a browser")
+    login.add_argument("--write", action="store_true", help="also allow uploads and member assignments (read and write)")
     fetch = sub.add_parser("fetch", help="download a card's uploaded attachments")
     fetch.add_argument("card", help="Trello card link or 8-character id")
     fetch.add_argument("--out", metavar="DIR", help="save here (default: a new private temporary folder)")
     fetch.add_argument("--max-mb", type=positive_mb, default=DEFAULT_MAX_MB, help=f"skip files larger than this (default {DEFAULT_MAX_MB})")
+    attach = sub.add_parser("attach", help="upload a file to a card (needs login --write)")
+    attach.add_argument("card", help="Trello card link or 8-character id")
+    attach.add_argument("file", help="file to upload")
+    attach.add_argument("--name", help="attachment name shown on the card (default: the file name)")
+    assign = sub.add_parser("assign", help="add a board member to a card (needs login --write)")
+    assign.add_argument("card", help="Trello card link or 8-character id")
+    assign.add_argument("member", help="the member's Trello username, such as @jane")
     sub.add_parser("status", help="show whether Trello is connected")
     sub.add_parser("logout", help="revoke the Trello token and delete it from this computer")
     return parser
@@ -427,7 +521,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None, home: Path | None = None) -> int:
     args = build_parser().parse_args(argv)
     home = home or Path.home()
-    handlers = {"login": cmd_login, "fetch": cmd_fetch, "status": cmd_status, "logout": cmd_logout}
+    handlers = {"login": cmd_login, "fetch": cmd_fetch, "attach": cmd_attach, "assign": cmd_assign,
+                "status": cmd_status, "logout": cmd_logout}
     try:
         return handlers[args.action](args, home)
     except HelperError as error:

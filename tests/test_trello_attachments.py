@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import stat
+from unittest import mock
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,7 @@ class TrelloAttachmentTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name)
         self.calls = []
+        self.uploads = []
         self.files = {"a" * 24: b"\x89PNG" + b"x" * 100, "b" * 24: b"y" * 5000}
         original = helper._OPENER.open
         helper._OPENER.open = self.fake_open
@@ -47,6 +49,17 @@ class TrelloAttachmentTests(unittest.TestCase):
     def fake_open(self, request, timeout=0):
         url = request.full_url
         self.calls.append((request.method, url, request.headers.get("Authorization")))
+        if request.method == "POST" and url.endswith(f"/cards/{CARD}/attachments"):
+            self.uploads.append(request.data)
+            return _Response(b'{"id":"' + b"e" * 24 + b'"}')
+        if request.method == "POST" and "/idMembers?" in url:
+            return _Response(b"[]")
+        if "/cards/CQpK8Jmv?fields=id%2Cname" in url:
+            return _Response(json.dumps({"id": CARD, "name": "Card", "idBoard": "c" * 24,
+                                         "idMembers": ["9" * 24]}).encode())
+        if f"/boards/{'c' * 24}/members" in url:
+            return _Response(json.dumps([{"id": "8" * 24, "username": "jane", "fullName": "Jane"},
+                                         {"id": "9" * 24, "username": "sam", "fullName": "Sam"}]).encode())
         if url.endswith("fields=id"):
             return _Response(json.dumps({"id": CARD}).encode())
         if "/attachments?" in url:
@@ -61,8 +74,8 @@ class TrelloAttachmentTests(unittest.TestCase):
             return _Response(b'{"username":"tester"}')
         raise urllib.error.HTTPError(url, 404, "missing", {}, None)
 
-    def connect(self, expires_at=None):
-        helper.save_credentials(self.home, TOKEN, "tester")
+    def connect(self, expires_at=None, scope="read"):
+        helper.save_credentials(self.home, TOKEN, "tester", scope)
         if expires_at is not None:
             path = helper.credentials_path(self.home)
             data = json.loads(path.read_text())
@@ -82,6 +95,11 @@ class TrelloAttachmentTests(unittest.TestCase):
         self.assertEqual(helper.main(["fetch", "CQpK8Jmv"], self.home), 1)  # a malformed expiry counts as expired
         with self.assertRaises(SystemExit):
             helper.main(["fetch", "CQpK8Jmv", "--max-mb", "nan"], self.home)
+        self.connect()  # a read-only connection refuses writes before calling Trello
+        self.calls.clear()
+        self.assertEqual(helper.main(["assign", "CQpK8Jmv", "@jane"], self.home), 1)
+        self.assertEqual(helper.main(["attach", "CQpK8Jmv", str(path)], self.home), 1)
+        self.assertEqual(self.calls, [])
 
     def test_card_links_parse_and_other_hosts_are_rejected(self):
         self.assertEqual(helper.parse_card("https://trello.com/c/CQpK8Jmv/145-a-card"), "CQpK8Jmv")
@@ -108,6 +126,25 @@ class TrelloAttachmentTests(unittest.TestCase):
         incomplete = self.home / "incomplete"
         self.assertEqual(helper.main(["fetch", "CQpK8Jmv", "--out", str(incomplete)], self.home), 1)
         self.assertEqual(len(list(incomplete.iterdir())), 1)  # the truncated download was removed
+        # With write access, uploads and assignments go to the same host with the same credentials.
+        self.connect(scope="read,write")
+        self.calls.clear()
+        shot = self.home / 'shot"\r\n.png'
+        shot.write_bytes(b"\x89PNGdata")
+        self.assertEqual(helper.main(["attach", "CQpK8Jmv", str(shot)], self.home), 0)
+        self.assertIn(b"\x89PNGdata", self.uploads[0])
+        self.assertNotIn(b'shot"', self.uploads[0])  # quotes and line breaks in the name cannot break the form
+        self.assertEqual(helper.main(["attach", "CQpK8Jmv", str(self.home / "missing.png")], self.home), 1)
+        with mock.patch.object(helper, "MAX_UPLOAD_MB", 0.000005):  # 5 bytes: the bounded read refuses it
+            self.assertEqual(helper.main(["attach", "CQpK8Jmv", str(shot)], self.home), 1)
+        self.assertEqual(len(self.uploads), 1)
+        self.assertEqual(helper.main(["assign", "CQpK8Jmv", "@Jane"], self.home), 0)
+        self.assertTrue(any(m == "POST" and "value=" + "8" * 24 in u for m, u, _ in self.calls))
+        self.assertEqual(helper.main(["assign", "CQpK8Jmv", "sam"], self.home), 0)  # already on the card
+        self.assertEqual(sum(m == "POST" and "/idMembers?" in u for m, u, _ in self.calls), 1)
+        self.assertEqual(helper.main(["assign", "CQpK8Jmv", "stranger"], self.home), 1)  # not on the board
+        self.assertTrue(all(url.startswith("https://api.trello.com/") and auth and TOKEN in auth
+                            for _, url, auth in self.calls))
 
     def test_login_server_accepts_only_a_matching_host_origin_secret_and_token(self):
         secret = "login-secret"

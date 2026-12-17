@@ -3,6 +3,14 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.33.0] - 2026-12-17
+
+### Added
+
+- `agentfleet trello attach <card> <file>` uploads a file to a Trello card, and `agentfleet trello assign <card> <username>` adds a board member to it. The official Trello MCP offers neither. Both need a read-and-write connection from `agentfleet trello login --write`; a read-only connection refuses them before calling Trello. Uploads go only to `api.trello.com`, up to 250 MB (free workspaces allow 10 MB); only existing board members can be assigned.
+- Policy and the `fleet-trello` skill: Claude runs these only after the user approves the exact file or member.
+- lane-guard 1.9.0: `[trello-write]` blocks `agentfleet trello attach|assign` in lanes, including through the Python entry point, the installed helper and wrappers.
+
 ## [2.32.0] - 2026-12-16
 
 ### Added
