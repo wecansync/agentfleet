@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.32.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.33.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -229,6 +229,20 @@ agentfleet trello fetch https://trello.com/c/AbCd1234/card-name
 agentfleet trello status
 agentfleet trello logout       # revokes the token and deletes it
 ```
+
+The MCP also cannot upload files or assign members. With write access the
+helper does both, and Claude runs them only after you approve the exact file or
+member (lanes are blocked from them by lane-guard):
+
+```sh
+agentfleet trello login --write   # once: read and write access, 30 days
+agentfleet trello attach https://trello.com/c/AbCd1234/card-name screenshot.png
+agentfleet trello assign https://trello.com/c/AbCd1234/card-name @jane
+```
+
+`attach` sends files up to 250 MB (free Trello workspaces allow 10 MB);
+`assign` accepts only people who are already members of the card's board.
+Without `--write` the connection stays read-only and both commands refuse.
 
 `login` asks for **read-only** access to your boards for 30 days and needs a
 browser on the same computer (it listens on `localhost` ports 8767-8771 only

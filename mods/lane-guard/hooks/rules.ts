@@ -19,6 +19,11 @@ const RULES = {
     label: 'desktop control',
     hint: 'Desktop control stays in the main session, where the user can see it; report what you need instead.',
   },
+  TRELLO_WRITE: {
+    rule: 'trello-write',
+    label: 'Trello write',
+    hint: 'Uploading to or assigning on Trello cards stays in the main session, after the user approves; report what you would change instead.',
+  },
 } as const;
 
 // 'lane' blocks everything a fleet lane must leave to the main agent. 'main' is
@@ -842,6 +847,21 @@ function runsAgentfleetCi(tokens: string[]): boolean {
   return entry >= 0 && tokens.slice(entry + 1).includes('ci') && !tokens.includes('--no-status');
 }
 
+// `agentfleet trello attach|assign` changes a Trello card. Checked on the raw
+// words, like `agentfleet ci`, so wrappers and the installed helper are covered.
+const TRELLO_WRITE_ACTIONS = ['attach', 'assign'];
+function runsTrelloWrite(tokens: string[]): boolean {
+  const names = tokens.map((t) => t.replace(/\\/g, '/').split('/').pop() || t);
+  // The helper file, or the module name under `python3 -m trello_attachments`.
+  const helper = names.findIndex((n) => n === 'trello_attachments.py' || n === 'trello_attachments');
+  if (helper >= 0) return tokens.slice(helper + 1).some((t) => TRELLO_WRITE_ACTIONS.includes(t));
+  const entry = names.findIndex((n) => AGENTFLEET_ENTRIES.includes(n));
+  if (entry < 0) return false;
+  const rest = tokens.slice(entry + 1);
+  const trello = rest.indexOf('trello');
+  return trello >= 0 && rest.slice(trello + 1).some((t) => TRELLO_WRITE_ACTIONS.includes(t));
+}
+
 function checkSegment(program: string, args: string[], mode: GuardMode): ForbiddenResult | null {
   const base = program.split('/').pop() || program;
 
@@ -1293,6 +1313,7 @@ export function forbiddenReason(command: string, mode: GuardMode = 'lane'): Forb
     const tokens = tokenizeSegment(seg);
     if (mode === 'lane' && runsComputerUse(tokens)) return RULES.COMPUTER_USE;
     if (mode === 'lane' && runsAgentfleetCi(tokens)) return RULES.GITHUB_WRITE;
+    if (mode === 'lane' && runsTrelloWrite(tokens)) return RULES.TRELLO_WRITE;
     const unwrapped = unwrapTokens(tokens);
     if (!unwrapped) continue;
 

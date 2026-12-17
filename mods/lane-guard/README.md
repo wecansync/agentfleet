@@ -70,6 +70,10 @@ retrieval-only with respect to code execution, not a strict read-only boundary.
 7. **Desktop control (`[computer-use]`, from 1.6.0)**:
    - The Open Computer Use CLI: the `ocu` or `open-computer-use` command, also behind a wrapper such as `sudo`, and any segment that runs a package runner (`npx`, `bunx`, `pnpx`, `npm`, `pnpm`, `yarn`, `bun`) with the `open-computer-use` package anywhere in it, including in a quoted script. It clicks and types in other apps, which no command rule can check, so lanes leave it to the main session. Lanes never get its MCP tools, since each lane lists its own tools. The main conversation is not blocked, even with the main-session guard on.
 
+9. **Trello writes (`[trello-write]`, from 1.9.0)**:
+   - `agentfleet trello attach` and `agentfleet trello assign`, also through `python3 ~/.claude/agentfleet.py`, the installed `trello_attachments.py` helper or a wrapper such as `sudo`. They upload a file to a Trello card or add a member to it, which the user approves in the main session first. `python3 -m trello_attachments` is covered too. `fetch`, `status` and `login` stay allowed.
+   - Best-effort, like the other rules: it matches commands by name. A lane that reads the token file `~/.claude/trello-attachments.json` and calls Trello's API itself is not caught, and a write token makes that worth knowing. Run `agentfleet trello logout`, or log in again without `--write`, when you no longer need write access.
+
 8. **Code Mode programs (`[code-mode]`, from 1.8.0)**:
    - Any call to Claude Code's `REPL` tool from a lane. With Code Mode on, one `REPL` call runs a JavaScript program that makes many tool calls, which lane-guard cannot check one by one. AgentFleet never lists `REPL` among a lane's tools, and the agent generator refuses a lane tools override that adds it; this rule catches a lane file edited by hand. The main conversation is not blocked, even with the main-session guard on.
 

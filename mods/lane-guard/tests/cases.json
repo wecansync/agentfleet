@@ -1434,5 +1434,37 @@
   {
     "command": "python3 ~/.claude/local_ci.py --no-status",
     "rule": null
+  },
+  {
+    "command": "agentfleet trello attach https://trello.com/c/AbCd1234 shot.png",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello assign AbCd1234 @jane",
+    "rule": "trello-write"
+  },
+  {
+    "command": "python3 ~/.claude/agentfleet.py trello assign AbCd1234 jane",
+    "rule": "trello-write"
+  },
+  {
+    "command": "sudo agentfleet trello attach AbCd1234 shot.png",
+    "rule": "trello-write"
+  },
+  {
+    "command": "python3 ~/.claude/trello_attachments.py attach AbCd1234 shot.png",
+    "rule": "trello-write"
+  },
+  {
+    "command": "cd ~/.claude && python3 -m trello_attachments assign AbCd1234 jane",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello fetch https://trello.com/c/AbCd1234",
+    "rule": null
+  },
+  {
+    "command": "agentfleet trello status",
+    "rule": null
   }
 ]

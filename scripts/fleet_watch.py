@@ -900,6 +900,22 @@ def _runs_agentfleet_ci(raw: list[str]) -> bool:
     return entry is not None and "ci" in raw[entry + 1:] and "--no-status" not in raw
 
 
+TRELLO_WRITE_ACTIONS = {"attach", "assign"}
+
+
+def _runs_trello_write(raw: list[str]) -> bool:
+    names = [w.replace("\\", "/").rsplit("/", 1)[-1] for w in raw]
+    # The helper file, or the module name under `python3 -m trello_attachments`.
+    helper = next((i for i, name in enumerate(names) if name in ("trello_attachments.py", "trello_attachments")), None)
+    if helper is not None:
+        return any(w in TRELLO_WRITE_ACTIONS for w in raw[helper + 1:])
+    entry = next((i for i, name in enumerate(names) if name in AGENTFLEET_ENTRIES), None)
+    if entry is None or "trello" not in raw[entry + 1:]:
+        return False
+    trello = raw.index("trello", entry + 1)
+    return any(w in TRELLO_WRITE_ACTIONS for w in raw[trello + 1:])
+
+
 def _segment_reason(segment: str) -> str | None:
     raw = _words(segment)
     # Open Computer Use's CLI clicks and types in other apps; lanes leave it to the main session.
@@ -913,6 +929,9 @@ def _segment_reason(segment: str) -> str | None:
     # options (`agentfleet --home DIR ci`) are covered too.
     if _runs_agentfleet_ci(raw):
         return "github-write"
+    # `agentfleet trello attach|assign` changes a Trello card; lanes leave it to the main session.
+    if _runs_trello_write(raw):
+        return "trello-write"
     words = _skip_wrapper(raw)
     if not words:
         return None

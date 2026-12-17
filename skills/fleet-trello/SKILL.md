@@ -25,7 +25,7 @@ Trello is shared with people who are not developers: clients, managers, designer
 ## Lists, members and who works on what
 
 1. A card's list is its status, and teams act on it (a tester picks up "Ready for QA", a client sees "Done"). Move a card only when the user asks, and only to the list they name. Never move a card to Done, Approved, Deployed or similar on your own judgment.
-2. Do not change who is on a card. Assign or remove members only when the user asks. Before starting work on a card, check who is assigned; if it is someone other than the user, tell the user before doing anything.
+2. Do not change who is on a card. Assign or remove members only when the user asks. The MCP cannot assign members or upload files; use `agentfleet trello assign <card link> <username>` and `agentfleet trello attach <card link> <file>` after the user approves the exact member or file. Both need write access; if the helper says the connection is read-only, ask the user to run `agentfleet trello login --write`. Before starting work on a card, check who is assigned; if it is someone other than the user, tell the user before doing anything.
 3. Do not take, move or comment on cards assigned to other people just because they look related.
 
 ## Labels, flags and due dates
