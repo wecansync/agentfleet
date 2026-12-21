@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.33.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.34.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -173,6 +173,27 @@ is also off by default. Turn it on for every project with
 `/fleet-suggest`, which offers it to React Native, Expo, Flutter, Capacitor,
 Cordova and native Android or iOS projects. Both run the pinned 1.0.16 with npx
 and its anonymous telemetry off.
+
+### Web search for research lanes (Exa, on for new installs)
+
+Claude Code's built-in WebSearch runs on Anthropic's own search service, so it
+is missing when Claude Code goes through Amazon Bedrock or a third-party
+gateway. Without it the `fleet-research-web` lane cannot search. A new install
+therefore registers [Exa's hosted MCP](https://github.com/exa-labs/exa-mcp-server)
+(`https://mcp.exa.ai/mcp`), and the lane uses it when WebSearch is missing.
+
+- **No account to start:** it works without signing in, up to Exa's small free
+  limit. For a higher limit, open `/mcp`, select **exa** and sign in (a free
+  account, no card). Claude Code keeps the sign-in; AgentFleet handles no keys.
+- **What leaves your computer:** search queries and the pages Claude asks Exa to
+  read go to Exa. Turn it off with `agentfleet config exa off`.
+- **Existing installs:** an update does not add it. `agentfleet doctor` tells
+  you when your provider lacks WebSearch and Exa is not set up; turn it on with
+  `agentfleet config exa on` (`off`, `status`).
+
+Free search tools that need no account were tested and left out: DuckDuckGo,
+Bing, Brave and Startpage block automated searches, and RustXNG's keyless
+engines found the right page for 3 of 10 developer questions.
 
 ### Trello MCP (optional, off by default)
 

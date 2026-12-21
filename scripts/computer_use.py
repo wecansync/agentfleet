@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Opt-in registration of device-control and Trello MCP servers.
+"""Registration of device-control, Trello and web search MCP servers.
 
 `computer-use` is Open Computer Use, which reads and operates desktop apps;
 `mobile-mcp` is Mobile MCP, which drives Android and iOS emulators, simulators
 and phones. `trello` connects to Trello's official remote server using browser
-OAuth managed by Claude Code. None is on by default:
+OAuth managed by Claude Code. `exa` is Exa's hosted search server: it works
+without an account up to a small free limit, and signing in through /mcp raises
+it. Only `exa` is on for a new install (DEFAULT_ON):
 `agentfleet config <setting> on` adds the server to Claude Code's user scope
 with Claude Code's own `mcp` CLI, and `off` removes that registration. Status is
 read from Claude Code's user configuration, without starting Claude.
@@ -15,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+from urllib.parse import urlparse
 
 import context_mode
 
@@ -34,7 +37,14 @@ SETTINGS = {
         "title": "Trello MCP (Atlassian)",
         "url": "https://mcp.trello.com/v1",
     },
+    "exa": {
+        "server": "exa",
+        "title": "Exa web search MCP",
+        "url": "https://mcp.exa.ai/mcp",
+    },
 }
+# Registered by a new install; an update never re-adds one the user removed.
+DEFAULT_ON = ("exa",)
 # Kept for callers that name the desktop server directly.
 SERVER_NAME = SETTINGS["computer-use"]["server"]
 PACKAGE = SETTINGS["computer-use"]["package"]
@@ -77,7 +87,7 @@ def _command(setting: str) -> list[str]:
         if not ocu:
             raise ComputerUseError(f"Open Computer Use is not installed; {INSTALL_HINT}")
         return ["--", ocu, "mcp"]
-    if setting == "trello":
+    if "url" in SETTINGS[setting]:
         return ["--transport", "http", SETTINGS[setting]["url"]]
     npx = shutil.which("npx")
     if not npx:
@@ -85,6 +95,37 @@ def _command(setting: str) -> list[str]:
     # Telemetry off; the pinned version runs through npx on first use.
     return ["-e", "MOBILEMCP_DISABLE_TELEMETRY=1", "--",
             str(Path(npx).resolve(strict=False)), "-y", SETTINGS[setting]["package"]]
+
+
+def _settings_env(home: Path) -> dict:
+    try:
+        value = json.loads((context_mode.config_dir(home) / "settings.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return {}
+    env = value.get("env") if isinstance(value, dict) else None
+    return env if isinstance(env, dict) else {}
+
+
+def websearch_unavailable(home: Path) -> bool:
+    """Whether Claude Code's WebSearch is likely missing: it runs on Anthropic's
+    own search backend, which Bedrock and third-party gateways do not offer."""
+    env = {**_settings_env(home), **os.environ}
+    on = lambda name: str(env.get(name, "")).strip().lower() not in {"", "0", "false", "no"}
+    if on("CLAUDE_CODE_USE_GATEWAY") or on("CLAUDE_CODE_USE_BEDROCK"):
+        return True
+    base = str(env.get("ANTHROPIC_BASE_URL", "")).strip()
+    return bool(base) and urlparse(base).hostname != "api.anthropic.com"
+
+
+def search_note(home: Path) -> str | None:
+    """A doctor note when web research has no search tool, else None."""
+    try:
+        if not websearch_unavailable(home) or _registered(home, "exa"):
+            return None
+    except ComputerUseError:
+        return None
+    return ("web search: your provider does not offer Claude Code's WebSearch, so research lanes cannot search. "
+            "Run: agentfleet config exa on (free, no account needed to start; search queries go to Exa)")
 
 
 def status(home: Path, setting: str = "computer-use") -> str:

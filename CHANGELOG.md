@@ -3,6 +3,14 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.34.0] - 2026-12-21
+
+### Added
+
+- Web search for research lanes when Claude Code's WebSearch is missing. WebSearch runs on Anthropic's own search service, so it is not available through Amazon Bedrock or third-party gateways, and the `fleet-research-web` lane could not search. A new install now registers Exa's hosted MCP (`https://mcp.exa.ai/mcp`), which works without an account up to a small free limit; signing in through `/mcp` (a free account, no card) raises it. Search queries and requested pages go to Exa.
+- `agentfleet config exa on|off|status`. An update does not add Exa; `agentfleet doctor` says when the provider lacks WebSearch and Exa is not set up.
+- The `fleet-research-web` lane can use Exa's search and page tools. When no search tool works it says so, and that the user can sign in to Exa, instead of answering from memory.
+
 ## [2.33.0] - 2026-12-17
 
 ### Added

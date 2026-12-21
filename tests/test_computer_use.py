@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
@@ -157,7 +158,7 @@ class ComputerUseTests(unittest.TestCase):
         self.assertIn("install Node.js", result.stderr)
         self.assertEqual(self.calls(), [])
 
-    def test_trello_is_opt_in_and_uses_official_browser_oauth_without_npx(self):
+    def test_http_servers_trello_and_exa_register_without_npx(self):
         # Closest: mobile-mcp's lifecycle test; Trello uses HTTP OAuth, not local stdio.
         self.assertEqual(self.run_agentfleet("config", "trello", "status").stdout.strip(), "trello: off")
         on = self.run_agentfleet("config", "trello", "on", with_ocu=False)
@@ -178,6 +179,23 @@ class ComputerUseTests(unittest.TestCase):
         self.assertEqual(self.run_agentfleet("config", "trello", "off").returncode, 0)
         self.assertEqual(self.servers(), {"other": {"type": "http"}})
         self.assertIn("already off", self.run_agentfleet("config", "trello", "off").stdout)
+        # Exa registers the same way; doctor suggests it only when the provider lacks WebSearch.
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import computer_use
+        settings = self.home / ".claude" / "settings.json"
+        with mock.patch.dict(os.environ, {}, clear=True):
+            settings.write_text(json.dumps({"env": {"ANTHROPIC_BASE_URL": "https://gateway.example.test"}}))
+            self.assertIn("agentfleet config exa on", computer_use.search_note(self.home))
+            exa = self.run_agentfleet("config", "exa", "on")
+            self.assertEqual(exa.returncode, 0, exa.stderr)
+            self.assertIn("sign in", exa.stdout)
+            self.assertEqual(self.servers()["exa"], {"type": "http", "url": "https://mcp.exa.ai/mcp"})
+            self.assertIsNone(computer_use.search_note(self.home))
+            self.assertEqual(self.run_agentfleet("config", "exa", "off").returncode, 0)
+            settings.write_text(json.dumps({"env": {"ANTHROPIC_BASE_URL": "https://api.anthropic.com"}}))
+            self.assertIsNone(computer_use.search_note(self.home))
+            settings.write_text(json.dumps({"env": {"CLAUDE_CODE_USE_BEDROCK": "1"}}))
+            self.assertIsNotNone(computer_use.search_note(self.home))
 
     def test_invalid_value_is_rejected(self):
         result = self.run_agentfleet("config", "computer-use", "maybe")

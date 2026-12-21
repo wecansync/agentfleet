@@ -471,6 +471,21 @@ def install_default_plugins(home: Path) -> None:
             print(f"Could not add {meta['title']}; run: agentfleet config {setting} on")
             continue
         print(f"Added {meta['title']}, an upstream Claude Code add-on. Turn it off with: agentfleet config {setting} off")
+    try:
+        import computer_use
+    except ImportError:
+        return
+    for setting in computer_use.DEFAULT_ON:
+        meta = computer_use.SETTINGS[setting]
+        try:
+            if not computer_use.enable(home, setting):
+                continue
+        except Exception:  # noqa: BLE001 - an optional server must never fail an install
+            print(f"Could not add {meta['title']}; run: agentfleet config {setting} on")
+            continue
+        print(f"Added {meta['title']} ({meta['url']}); it works without an account up to a small free limit, "
+              f"and signing in through /mcp raises it. Search queries go to Exa. "
+              f"Turn it off with: agentfleet config {setting} off")
 
 
 def register_mods(home: Path, mods_dir: Path) -> tuple[bool, bool]:
