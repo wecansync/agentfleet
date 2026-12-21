@@ -237,6 +237,10 @@ class ModInstallerTests(unittest.TestCase):
             self.assertIn(plugin_id, installs)
         self.assertNotIn("egm@egm", installs)
         self.assertIn("Turn it off with: agentfleet config context7 off", result.stdout)
+        # Exa web search is registered over HTTP too; this fake CLI refuses `mcp`, so the install prints the fallback.
+        exa_add = ["mcp", "add", "--scope", "user", "exa", "--transport", "http", "https://mcp.exa.ai/mcp"]
+        self.assertIn(exa_add, [c["argv"] for c in self.calls()])
+        self.assertIn("Could not add Exa web search MCP; run: agentfleet config exa on", result.stdout)
         # The official marketplace was already registered, so nothing was added for it.
         self.assertFalse(any(c["argv"][:3] == ["plugin", "marketplace", "add"] and "anthropics" in c["argv"][3]
                              for c in self.calls()))
@@ -245,6 +249,7 @@ class ModInstallerTests(unittest.TestCase):
         again = self.install(home, extra_env={"AGENTFLEET_DEFAULT_PLUGINS": "1"})
         self.assertEqual(again.returncode, 0, again.stderr + again.stdout)
         self.assertFalse([c for c in self.calls() if c["argv"][:2] == ["plugin", "install"] and c["argv"][2] in defaults])
+        self.assertNotIn(exa_add, [c["argv"] for c in self.calls()])
 
     def test_recommended_plugins_skipped_when_opted_out_or_mods_declined(self):
         for label, env, mods in (("optout", {"AGENTFLEET_DEFAULT_PLUGINS": "0"}, None), ("nomods", {"AGENTFLEET_DEFAULT_PLUGINS": "1"}, "0")):

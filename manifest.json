@@ -1,6 +1,6 @@
 {
   "format": "claude-agents-config.bundle.v1",
-  "version": "2.33.0",
+  "version": "2.34.0",
   "files": [
     {
       "path": ".agentfleet-ci",
@@ -19,7 +19,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "1808b0fc8884a9ddda92c99b3ee06b781c248cf6a1658fc40d1a024dc445d84e",
+      "sha256": "cd3f51d06a715f31b10dce4c1455966f0fa42b1aa4a9a9b1b893b39ca33b5b14",
       "mode": "0o644"
     },
     {
@@ -39,12 +39,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "9d693df7aa6a5f20108bb41b5cc15baf756e3071276aecc9714a73f044e2391f",
+      "sha256": "d87ec1ec5f91446f6bbfe18d6da26ceb2a93a59666b8e816c0b67892f6187e5f",
       "mode": "0o644"
     },
     {
       "path": "VERSION",
-      "sha256": "e30308b85f13ac16975f275d5f958714070adb8e4a66dd813c4965ee4c77c66f",
+      "sha256": "1bdc125edf369a8741564350bbb3a3241ac94ea0583cf309ad2784488f8f3398",
       "mode": "0o644"
     },
     {
@@ -104,7 +104,7 @@
     },
     {
       "path": "agents/fleet-research-web.md",
-      "sha256": "0b3f33702455745bb0a95758603a08dac8e2a5d2acae246c1d675fcde710f6f5",
+      "sha256": "18aef6744342bad76e6df920c04288a413a072d7e7708191039122ae275d1330",
       "mode": "0o644"
     },
     {
@@ -144,7 +144,7 @@
     },
     {
       "path": "bin/agentfleet",
-      "sha256": "57323cd133180369702275185e4735854685726a6276cc61692497a745137e63",
+      "sha256": "930fdff2a36eeea811c67f2bddcf2e5602cb27dfab2e843a593a797b999a219c",
       "mode": "0o755"
     },
     {
@@ -164,7 +164,7 @@
     },
     {
       "path": "bin/install.py",
-      "sha256": "816325244127ecea4204e5ce2532005ccfd858aacbe4ad47fe40952e50ae6a63",
+      "sha256": "13d4d9a2cc2ebb5771d2017c8fc95079fb441ed8382469c3dea379908bf8f727",
       "mode": "0o755"
     },
     {
@@ -534,7 +534,7 @@
     },
     {
       "path": "scripts/computer_use.py",
-      "sha256": "0c49f084bd5ca86e03a3789947f29ac852358c6262ab8cefa0db1feb01d1ccbf",
+      "sha256": "411df2844ce24b545c6c66aca106c982a29ddb50bc3fe2c885688676f3873012",
       "mode": "0o644"
     },
     {
@@ -574,7 +574,7 @@
     },
     {
       "path": "scripts/generate-claude-agents.mjs",
-      "sha256": "271219ca1f3e3b56c6cf13dec8f373aec36d7974378fa1a6796d4c531fb74d20",
+      "sha256": "4973443771bd28eadb641d49e70fe4cb9e38d5f02a2fd3c81ceb0187b5e61c2f",
       "mode": "0o755"
     },
     {
@@ -664,7 +664,7 @@
     },
     {
       "path": "tests/test_computer_use.py",
-      "sha256": "55b02c96fcfb695c6e7a22c1ac2e3259367209c753bcdb54953f80586b4ec65f",
+      "sha256": "455050e0ab59e7d72234b53027b5055c2e8b4f199acbb2c7e1593ca68a0373a6",
       "mode": "0o644"
     },
     {
@@ -739,7 +739,7 @@
     },
     {
       "path": "tests/test_mods.py",
-      "sha256": "a024fac1240debcca96c023ab3e2d71c960c12cba0443e93bb95476decc7f874",
+      "sha256": "716e7054a22e1f93c12d8d149ccadd8e5f66b23d63abcbeb49826d1e31a89568",
       "mode": "0o644"
     },
     {

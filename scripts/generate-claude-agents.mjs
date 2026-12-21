@@ -548,7 +548,8 @@ const memoryTools = "mcp__agent-brain-memory__memory_search";
 const MEMORY_TOOLS_SUFFIX = `, ${memoryTools}`;
 const MEMORY_LIFECYCLE = " Search project memory when it helps; it may be unavailable, so continue from the brief and repository evidence. Do not save memory, even when a hook asks you to: put what you learned in your report, and the main agent records it.";
 const staticTools = `Read, Glob, Grep, LSP, ${memoryTools}`;
-const webTools = `Read, Glob, Grep, WebSearch, WebFetch, ${memoryTools}`;
+// Exa covers providers without Claude Code's WebSearch (Bedrock, third-party gateways).
+const webTools = `Read, Glob, Grep, WebSearch, WebFetch, mcp__exa__web_search_exa, mcp__exa__web_fetch_exa, ${memoryTools}`;
 const writableTools = `Read, Glob, Grep, LSP, Bash, Edit, Write, ${memoryTools}`;
 const SMALLEST_CHANGE = " Make the smallest complete change: first find every place it must reach (callers, tests, fixtures, config), then reuse what the codebase already has, then the standard library, then installed dependencies. Add no dependency for a few lines and no feature, option or abstraction the brief did not ask for, but finish every part the change needs.";
 const UNNEEDED_CODE = " List separately, one line each, code the change did not need: features, options, abstractions or dependencies nobody asked for, and duplicates of an existing helper.";
@@ -614,7 +615,7 @@ function getRoleSpec(role, access) {
       trigger: 'Research beyond the repository: evaluate an external tool, library, service or API, check current documentation, or answer a question the codebase cannot.',
       tools: webTools, color: "cyan", maxTurns: 60,
       description: "External research over the web",
-      prompt: `Research the requested question against primary sources: official documentation, the project's own repository, and the API or product itself. Prefer what a vendor publishes as reference over what it publishes as marketing, and read the two separately. Separate a verified fact from a vendor claim from your own inference, and say which each one is. When a number decides the question, report how it was measured and against what baseline. Return a compact answer with links.`
+      prompt: `Research the requested question against primary sources: official documentation, the project's own repository, and the API or product itself. Prefer what a vendor publishes as reference over what it publishes as marketing, and read the two separately. Separate a verified fact from a vendor claim from your own inference, and say which each one is. When a number decides the question, report how it was measured and against what baseline. Return a compact answer with links. When WebSearch is not available, search with Exa's web_search_exa instead. If no search tool works, or Exa reports its free limit, say so: the user can run "agentfleet config exa on" if exa is not listed in /mcp, or open /mcp and sign in to Exa (a free account) for a higher limit. Never fall back to guessing from memory.`
     },
     explore: {
       trigger: 'Find code fast: locate a symbol, file, config, route, or call site.',
