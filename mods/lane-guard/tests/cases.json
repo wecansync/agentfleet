@@ -1466,5 +1466,45 @@
   {
     "command": "agentfleet trello status",
     "rule": null
+  },
+  {
+    "command": "agentfleet trello create Sportstown 'To Do' 'New card'",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello move AbCd1234 Done",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello comment AbCd1234 'Looks good'",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello -- archive AbCd1234",
+    "rule": "trello-write"
+  },
+  {
+    "command": "python3 ~/.claude/trello_attachments.py board-create 'Client X'",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello list-archive Sportstown Old",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello checklist AbCd1234 check 'Write tests'",
+    "rule": "trello-write"
+  },
+  {
+    "command": "agentfleet trello card AbCd1234",
+    "rule": null
+  },
+  {
+    "command": "agentfleet trello search update",
+    "rule": null
+  },
+  {
+    "command": "agentfleet trello cards Sportstown --list 'To Do'",
+    "rule": null
   }
 ]

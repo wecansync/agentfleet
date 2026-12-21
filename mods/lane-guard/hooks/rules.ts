@@ -22,7 +22,7 @@ const RULES = {
   TRELLO_WRITE: {
     rule: 'trello-write',
     label: 'Trello write',
-    hint: 'Uploading to or assigning on Trello cards stays in the main session, after the user approves; report what you would change instead.',
+    hint: 'Changing Trello boards, lists or cards stays in the main session, after the user approves; report what you would change instead.',
   },
 } as const;
 
@@ -849,17 +849,24 @@ function runsAgentfleetCi(tokens: string[]): boolean {
 
 // `agentfleet trello attach|assign` changes a Trello card. Checked on the raw
 // words, like `agentfleet ci`, so wrappers and the installed helper are covered.
-const TRELLO_WRITE_ACTIONS = ['attach', 'assign'];
+// Every `agentfleet trello` command that changes Trello. Kept in step with
+// WRITE_COMMANDS in scripts/trello_attachments.py and scripts/fleet_watch.py.
+const TRELLO_WRITE_ACTIONS = ['create', 'update', 'move', 'archive', 'unarchive', 'comment', 'label', 'assign', 'unassign', 'checklist', 'attach', 'list-create', 'list-rename', 'list-archive', 'list-restore', 'board-create', 'board-update'];
+// The subcommand is the first word after the helper that is not an option, so a
+// search for the word "update" is not mistaken for the update command.
+function trelloAction(rest: string[]): string | undefined {
+  return rest.find((t) => !t.startsWith('-'));
+}
 function runsTrelloWrite(tokens: string[]): boolean {
   const names = tokens.map((t) => t.replace(/\\/g, '/').split('/').pop() || t);
   // The helper file, or the module name under `python3 -m trello_attachments`.
   const helper = names.findIndex((n) => n === 'trello_attachments.py' || n === 'trello_attachments');
-  if (helper >= 0) return tokens.slice(helper + 1).some((t) => TRELLO_WRITE_ACTIONS.includes(t));
+  if (helper >= 0) return TRELLO_WRITE_ACTIONS.includes(trelloAction(tokens.slice(helper + 1)) ?? '');
   const entry = names.findIndex((n) => AGENTFLEET_ENTRIES.includes(n));
   if (entry < 0) return false;
   const rest = tokens.slice(entry + 1);
   const trello = rest.indexOf('trello');
-  return trello >= 0 && rest.slice(trello + 1).some((t) => TRELLO_WRITE_ACTIONS.includes(t));
+  return trello >= 0 && TRELLO_WRITE_ACTIONS.includes(trelloAction(rest.slice(trello + 1)) ?? '');
 }
 
 function checkSegment(program: string, args: string[], mode: GuardMode): ForbiddenResult | null {

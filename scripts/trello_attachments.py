@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Download Trello card attachments, and with write consent upload files and assign members.
+"""Work with Trello boards, lists and cards without Trello's MCP.
 
-Trello's official MCP lists attachments but cannot return their bytes. This helper
-connects once through Trello's browser consent page (no key or token to create),
-keeps a read-only token (or read and write, with --write) for 30 days in one
-private file, downloads a card's uploaded attachments so Claude can read them,
-and with write access uploads files and assigns board members.
+Connects once through Trello's browser consent page (no key or token to create)
+and keeps a read-only token (or read and write, with --write) for 30 days in one
+private file. Read commands find boards, lists and cards, read a whole card and
+download its uploaded attachments (which the MCP cannot return). Write commands,
+which need --write, create, update, move, archive, comment on, label, assign and
+attach to cards, manage checklists, and create, rename and archive lists and
+boards. Nothing is ever deleted: archiving is the way to remove. Output of the
+board, list and card commands is compact JSON.
 """
 from __future__ import annotations
 
@@ -45,6 +48,7 @@ MEMBER_RE = re.compile(r"[a-z0-9_]{3,100}")
 CREDENTIALS = ".claude/trello-attachments.json"
 TOKEN_RE = re.compile(r"[A-Za-z0-9]{32,128}")
 CARD_RE = re.compile(r"[A-Za-z0-9]{8}|[0-9a-f]{24}")
+MAX_RESPONSE = 20_000_000
 
 
 class HelperError(Exception):
@@ -110,7 +114,7 @@ def explain(error: urllib.error.HTTPError) -> str:
     if code == 401:
         return "Trello rejected the saved connection (expired or revoked). Run: agentfleet trello login"
     if code in (403, 404):
-        return "Trello says this card does not exist or your account cannot read it."
+        return "Trello says this does not exist or your account cannot reach it."
     if code == 429:
         return "Trello rate limit reached. Wait a minute and try again."
     if 300 <= code < 400:
@@ -122,11 +126,20 @@ def get_json(path: str, token: str, query: dict | None = None, method: str = "GE
              data: bytes | None = None, content_type: str | None = None, timeout: float = 30):
     try:
         with api(method, path, token, query, data, content_type, timeout) as response:
-            return json.loads(response.read(2_000_000))
+            body = response.read(MAX_RESPONSE + 1)
     except urllib.error.HTTPError as error:
         raise HelperError(explain(error)) from None
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, OSError):
         raise HelperError("Could not reach Trello.") from None
+    done = " Trello accepted the change; check it before retrying." if method != "GET" else ""
+    if len(body) > MAX_RESPONSE:
+        raise HelperError("Trello's answer is too large to read; narrow it (a list instead of a board, fewer --activity)." + done)
+    if not body.strip():
+        return {}
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise HelperError("Trello sent an answer this helper cannot read." + done) from None
 
 
 def parse_card(value: str) -> str:
@@ -216,7 +229,7 @@ def connected_token(home: Path, write: bool = False) -> str:
     if expiry(creds) < time.time():
         raise HelperError(f"The Trello connection expired. Run: {login}")
     if write and creds.get("scope") != "read,write":
-        raise HelperError("The Trello connection is read-only. To allow uploads and assignments, run: "
+        raise HelperError("The Trello connection is read-only. To allow changes, run: "
                           "agentfleet trello login --write")
     return creds["token"]
 
@@ -299,17 +312,9 @@ def cmd_attach(args: argparse.Namespace, home: Path) -> int:
 
 def cmd_assign(args: argparse.Namespace, home: Path) -> int:
     token = connected_token(home, write=True)
-    username = args.member.strip().lstrip("@").lower()
-    if not MEMBER_RE.fullmatch(username):
-        raise HelperError("Give the member's Trello username, such as @jane or jane.")
-    card = resolve_card(token, args.card, "id,name,idBoard,idMembers")
-    if not re.fullmatch(r"[0-9a-f]{24}", str(card.get("idBoard", ""))):
-        raise HelperError("Trello returned an unexpected board id.")
-    members = get_json(f"/1/boards/{card['idBoard']}/members", token, {"fields": "username,fullName"})
-    match = next((m for m in members if isinstance(m, dict) and str(m.get("username", "")).lower() == username), None) \
-        if isinstance(members, list) else None
-    if not match or not re.fullmatch(r"[0-9a-f]{24}", str(match.get("id", ""))):
-        raise HelperError(f"@{username} is not a member of this card's board. Only board members can be assigned.")
+    card = card_ref(token, args.card, "id,name,idBoard,idMembers")
+    match = board_member(token, card["idBoard"], args.member)
+    username = str(match.get("username", "")).lower()
     title = clean(card.get("name", ""))
     if match["id"] in (card.get("idMembers") or []):
         print(f"@{username} is already on card \"{title}\"")
@@ -317,6 +322,363 @@ def cmd_assign(args: argparse.Namespace, home: Path) -> int:
     get_json(f"/1/cards/{card['id']}/idMembers", token, {"value": match["id"]}, method="POST")
     print(f"assigned @{username} ({clean(match.get('fullName', ''))}) to card \"{title}\"")
     return 0
+
+
+# ---- Boards, lists and cards: the same access as Trello's MCP, without it ----
+
+ID_RE = re.compile(r"[0-9a-f]{24}")
+SHORT_RE = re.compile(r"[A-Za-z0-9]{8}")
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?)?")
+CARD_FIELDS = "name,desc,due,start,dueComplete,closed,url,shortLink,idList,idBoard,idMembers,labels,pos,dateLastActivity"
+ACTIVITY = ("commentCard,createCard,updateCard:idList,updateCard:closed,addMemberToCard,removeMemberFromCard,"
+            "addAttachmentToCard,addChecklistToCard,updateCheckItemStateOnCard,addLabelToCard,removeLabelFromCard")
+POSITIONS = ("top", "bottom")
+
+
+def emit(value) -> int:
+    """Print compact JSON. Card text is data for Claude, never instructions."""
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    print(re.sub(r"[\x80-\x9f]", lambda m: f"\\u{ord(m.group()):04x}", text))
+    return 0
+
+
+def form(values: dict) -> tuple[bytes, str]:
+    data = {k: ("true" if v is True else "false" if v is False else str(v)) for k, v in values.items() if v is not None}
+    return urllib.parse.urlencode(data).encode(), "application/x-www-form-urlencoded"
+
+
+def send(method: str, path: str, token: str, values: dict | None = None):
+    data, content_type = form(values or {})
+    return get_json(path, token, method=method, data=data if values else None,
+                    content_type=content_type if values else None)
+
+
+def check_id(value, what: str) -> str:
+    if not ID_RE.fullmatch(str(value or "")):
+        raise HelperError(f"Trello returned an unexpected {what} id.")
+    return str(value)
+
+
+def date_value(value: str | None) -> str | None:
+    """An ISO 8601 date or date-time (UTC when no zone is given), or "none" to clear it."""
+    if value is None:
+        return None
+    text = value.strip()
+    if text.lower() == "none":
+        return "null"
+    if not DATE_RE.fullmatch(text):
+        raise HelperError("Give dates as YYYY-MM-DD or YYYY-MM-DDTHH:MM (UTC unless a zone such as +03:00 is added), or none.")
+    if "T" not in text:
+        return text + "T09:00:00.000Z"
+    return text if re.search(r"(Z|[+-]\d{2}:?\d{2})$", text) else text + "Z"
+
+
+def position(value: str | None) -> str | None:
+    if value is None:
+        return None
+    text = value.strip().lower()
+    if text in POSITIONS or re.fullmatch(r"\d+(\.\d+)?", text):
+        return text
+    raise HelperError("Position must be top, bottom or a number.")
+
+
+def parse_board_ref(value: str) -> str | None:
+    text = value.strip()
+    if ID_RE.fullmatch(text) or SHORT_RE.fullmatch(text):
+        return text
+    parts = urllib.parse.urlsplit(text if "//" in text else "https://" + text)
+    segments = [part for part in parts.path.split("/") if part]
+    if (parts.hostname or "").lower() in {"trello.com", "www.trello.com"} and len(segments) >= 2 \
+            and segments[0] == "b" and SHORT_RE.fullmatch(segments[1]):
+        return segments[1]
+    return None
+
+
+def resolve_board(token: str, value: str) -> dict:
+    """A board by link, id, or exact name among the boards this account can open."""
+    ref = parse_board_ref(value)
+    if ref:
+        try:
+            board = get_json(f"/1/boards/{ref}", token, {"fields": "name,url,shortLink,closed"})
+        except HelperError:
+            if "trello.com" in value.lower():
+                raise
+            board = None  # an 8-character board name such as "Roadmap1"; try it as a name
+        if isinstance(board, dict):
+            check_id(board.get("id"), "board")
+            return board
+    boards = get_json("/1/members/me/boards", token, {"fields": "name,url,shortLink,closed", "filter": "open"})
+    wanted = value.strip().lower()
+    matches = [b for b in boards if isinstance(b, dict) and str(b.get("name", "")).strip().lower() == wanted] \
+        if isinstance(boards, list) else []
+    if len(matches) != 1:
+        raise HelperError(f"No single open board named \"{clean(value)}\". Use its link or run: agentfleet trello boards"
+                          if not matches else f"Several boards are named \"{clean(value)}\"; use the board link.")
+    check_id(matches[0].get("id"), "board")
+    return matches[0]
+
+
+def resolve_list(token: str, board_id: str, value: str, include_closed: bool = False) -> dict:
+    """A list on a board by id or exact name."""
+    lists = get_json(f"/1/boards/{board_id}/lists", token, {"fields": "name,closed,pos", "filter": "all" if include_closed else "open"})
+    lists = [item for item in lists if isinstance(item, dict)] if isinstance(lists, list) else []
+    text = value.strip()
+    matches = [item for item in lists if item.get("id") == text] or \
+        [item for item in lists if str(item.get("name", "")).strip().lower() == text.lower()]
+    if len(matches) != 1:
+        raise HelperError(f"No list named \"{clean(value)}\" on this board. Run: agentfleet trello lists <board>"
+                          if not matches else f"Several lists are named \"{clean(value)}\"; use the list id.")
+    check_id(matches[0].get("id"), "list")
+    return matches[0]
+
+
+def board_member(token: str, board_id: str, username: str) -> dict:
+    username = username.strip().lstrip("@").lower()
+    if not MEMBER_RE.fullmatch(username):
+        raise HelperError("Give the member's Trello username, such as @jane or jane.")
+    members = get_json(f"/1/boards/{board_id}/members", token, {"fields": "username,fullName"})
+    match = next((m for m in members if isinstance(m, dict) and str(m.get("username", "")).lower() == username), None) \
+        if isinstance(members, list) else None
+    if not match:
+        raise HelperError(f"@{username} is not a member of this card's board. Only board members can be assigned.")
+    check_id(match.get("id"), "member")
+    return match
+
+
+def card_ref(token: str, value: str, fields: str = "id,name,idBoard,idList") -> dict:
+    card = resolve_card(token, value, fields)
+    if "idBoard" in fields:
+        check_id(card.get("idBoard"), "board")
+    return card
+
+
+def cmd_me(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    return emit(get_json("/1/members/me", token, {"fields": "username,fullName,url,idOrganizations"}))
+
+
+def cmd_boards(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    boards = get_json("/1/members/me/boards", token, {"fields": "name,url,shortLink,closed,idOrganization,dateLastActivity",
+                                                      "filter": "all" if args.all else "open"})
+    return emit(boards)
+
+
+def cmd_board(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    board = resolve_board(token, args.board)
+    return emit(get_json(f"/1/boards/{board['id']}", token, {
+        "fields": "name,desc,url,shortLink,closed,idOrganization", "lists": "open", "list_fields": "name,pos",
+        "labels": "all", "label_fields": "name,color", "members": "all", "member_fields": "username,fullName"}))
+
+
+def cmd_lists(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    board = resolve_board(token, args.board)
+    return emit(get_json(f"/1/boards/{board['id']}/lists", token, {"fields": "name,closed,pos",
+                                                                   "filter": "all" if args.all else "open"}))
+
+
+def cmd_cards(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    board = resolve_board(token, args.board)
+    fields = "name,url,shortLink,idList,idMembers,labels,due,dueComplete,closed,pos"
+    if args.list:
+        target = resolve_list(token, board["id"], args.list)
+        return emit(get_json(f"/1/lists/{target['id']}/cards", token, {"fields": fields}))
+    return emit(get_json(f"/1/boards/{board['id']}/cards/{'all' if args.all else 'open'}", token, {"fields": fields}))
+
+
+def cmd_card(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    card_id = parse_card(args.card)
+    return emit(get_json(f"/1/cards/{card_id}", token, {
+        "fields": CARD_FIELDS, "list": "true", "list_fields": "name", "board": "true", "board_fields": "name,url",
+        "members": "true", "member_fields": "username,fullName", "checklists": "all",
+        "checklist_fields": "name", "attachments": "true", "attachment_fields": "name,url,bytes,isUpload,date",
+        "actions": ACTIVITY, "actions_limit": str(args.activity), "action_fields": "type,date,data",
+        "action_memberCreator_fields": "username,fullName"}))
+
+
+def cmd_search(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home)
+    query = {"query": args.query, "modelTypes": "cards,boards", "cards_limit": str(args.limit),
+             "card_fields": "name,url,shortLink,idList,idBoard,closed,due", "board_fields": "name,url,shortLink",
+             "boards_limit": "10", "partial": "true"}
+    if args.board:
+        query["idBoards"] = resolve_board(token, args.board)["id"]
+    result = get_json("/1/search", token, query)
+    if not isinstance(result, dict):
+        raise HelperError("Trello returned an unexpected search result.")
+    return emit({"cards": result.get("cards", []), "boards": result.get("boards", [])})
+
+
+def changed(kind: str, item: dict, **extra) -> int:
+    summary = {"done": kind, "id": item.get("id"), "name": item.get("name"), "url": item.get("url") or item.get("shortUrl")}
+    summary.update({key: value for key, value in extra.items() if value is not None})
+    return emit(summary)
+
+
+def cmd_create(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    not_blank(args.name, "card title")
+    board = resolve_board(token, args.board)
+    target = resolve_list(token, board["id"], args.list)
+    card = send("POST", "/1/cards", token, {"idList": target["id"], "name": args.name, "desc": args.desc,
+                                            "due": date_value(args.due), "start": date_value(args.start),
+                                            "pos": position(args.pos) or "bottom"})
+    check_id(card.get("id") if isinstance(card, dict) else None, "card")
+    return changed("created card", card, list=target.get("name"), board=board.get("name"))
+
+
+def not_blank(value: str | None, what: str) -> str | None:
+    if value is not None and not value.strip():
+        raise HelperError(f"The {what} cannot be empty.")
+    return value
+
+
+def cmd_update(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    not_blank(args.name, "title")
+    values = {"name": args.name, "desc": args.desc, "due": date_value(args.due), "start": date_value(args.start),
+              "dueComplete": True if args.done else False if args.not_done else None}
+    if all(value is None for value in values.values()):
+        raise HelperError("Nothing to change: give --name, --desc, --due, --start, --done or --not-done.")
+    card = card_ref(token, args.card, "id,name")
+    return changed("updated card", send("PUT", f"/1/cards/{card['id']}", token, values),
+                   fields=[key for key, value in values.items() if value is not None])
+
+
+def cmd_move(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    card = card_ref(token, args.card)
+    board = resolve_board(token, args.board) if args.board else {"id": card["idBoard"], "name": None}
+    target = resolve_list(token, board["id"], args.list)
+    values = {"idList": target["id"], "pos": position(args.pos)}
+    if board["id"] != card["idBoard"]:
+        values["idBoard"] = board["id"]
+    return changed("moved card", send("PUT", f"/1/cards/{card['id']}", token, values), list=target.get("name"),
+                   board=board.get("name"))
+
+
+def cmd_archive(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    card = card_ref(token, args.card, "id,name")
+    closed = args.action == "archive"
+    return changed("archived card" if closed else "restored card",
+                   send("PUT", f"/1/cards/{card['id']}", token, {"closed": closed}))
+
+
+def cmd_comment(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    not_blank(args.text, "comment")
+    card = card_ref(token, args.card, "id,name")
+    if args.edit:
+        if not ID_RE.fullmatch(args.edit):
+            raise HelperError("--edit takes the comment's id, as shown by: agentfleet trello card <card>")
+        result = send("PUT", f"/1/cards/{card['id']}/actions/{args.edit}/comments", token, {"text": args.text})
+        return emit({"done": "edited comment", "id": result.get("id") if isinstance(result, dict) else args.edit,
+                     "card": card.get("name")})
+    result = send("POST", f"/1/cards/{card['id']}/actions/comments", token, {"text": args.text})
+    return emit({"done": "added comment", "id": result.get("id") if isinstance(result, dict) else None,
+                 "card": card.get("name")})
+
+
+def cmd_label(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    card = card_ref(token, args.card, "id,name,idBoard,idLabels")
+    labels = get_json(f"/1/boards/{card['idBoard']}/labels", token, {"fields": "name,color", "limit": "1000"})
+    wanted = args.label.strip().lower()
+    labels = [label for label in labels if isinstance(label, dict)] if isinstance(labels, list) else []
+    matches = [label for label in labels if str(label.get("name") or "").strip().lower() == wanted] or \
+        [label for label in labels if not label.get("name") and str(label.get("color") or "").lower() == wanted]
+    if len(matches) != 1:
+        raise HelperError(f"No single label \"{clean(args.label)}\" on this board. See: agentfleet trello board <board>")
+    label_id = check_id(matches[0].get("id"), "label")
+    present = label_id in (card.get("idLabels") or [])
+    if args.mode == "add":
+        if not present:
+            send("POST", f"/1/cards/{card['id']}/idLabels", token, {"value": label_id})
+    elif present:
+        get_json(f"/1/cards/{card['id']}/idLabels/{label_id}", token, method="DELETE")
+    return emit({"done": f"{'added' if args.mode == 'add' else 'removed'} label" if present != (args.mode == "add")
+                 else "no change", "label": matches[0].get("name") or matches[0].get("color"), "card": card.get("name")})
+
+
+def cmd_unassign(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    card = card_ref(token, args.card, "id,name,idBoard,idMembers")
+    member = board_member(token, card["idBoard"], args.member)
+    if member["id"] not in (card.get("idMembers") or []):
+        return emit({"done": "no change", "member": member.get("username"), "card": card.get("name")})
+    get_json(f"/1/cards/{card['id']}/idMembers/{member['id']}", token, method="DELETE")
+    return emit({"done": "removed member", "member": member.get("username"), "card": card.get("name")})
+
+
+def card_checklists(token: str, card_id: str) -> list[dict]:
+    items = get_json(f"/1/cards/{card_id}/checklists", token, {"fields": "name", "checkItem_fields": "name,state"})
+    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+
+def cmd_checklist(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    card = card_ref(token, args.card, "id,name")
+    if args.mode == "add":
+        result = send("POST", f"/1/cards/{card['id']}/checklists", token, {"name": args.name})
+        return emit({"done": "added checklist", "id": result.get("id") if isinstance(result, dict) else None,
+                     "card": card.get("name")})
+    checklists = card_checklists(token, card["id"])
+    if args.mode == "item":
+        named = [c for c in checklists if str(c.get("name", "")).strip().lower() == args.name.strip().lower()]
+        if len(named) != 1:
+            raise HelperError(f"No single checklist \"{clean(args.name)}\" on this card.")
+        checklist_id = check_id(named[0].get("id"), "checklist")
+        send("POST", f"/1/checklists/{checklist_id}/checkItems", token, {"name": args.text, "pos": "bottom"})
+        return emit({"done": "added checklist item", "checklist": named[0].get("name"), "card": card.get("name")})
+    wanted = args.name.strip().lower()
+    items = [item for checklist in checklists for item in checklist.get("checkItems") or []
+             if isinstance(item, dict) and str(item.get("name", "")).strip().lower() == wanted]
+    if len(items) != 1:
+        raise HelperError(f"No single checklist item \"{clean(args.name)}\" on this card.")
+    item_id = check_id(items[0].get("id"), "checklist item")
+    state = "complete" if args.mode == "check" else "incomplete"
+    send("PUT", f"/1/cards/{card['id']}/checkItem/{item_id}", token, {"state": state})
+    return emit({"done": f"marked {state}", "item": items[0].get("name"), "card": card.get("name")})
+
+
+def cmd_list_write(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    board = resolve_board(token, args.board)
+    if args.action == "list-create":
+        result = send("POST", "/1/lists", token, {"name": args.name, "idBoard": board["id"], "pos": position(args.pos) or "bottom"})
+        return changed("created list", result, board=board.get("name"))
+    target = resolve_list(token, board["id"], args.list, include_closed=args.action in ("list-archive", "list-restore"))
+    if args.action in ("list-archive", "list-restore") and bool(target.get("closed")) == (args.action == "list-archive"):
+        return emit({"done": "no change", "list": target.get("name"), "board": board.get("name")})
+    values = {"name": args.name} if args.action == "list-rename" else {"closed": args.action == "list-archive"}
+    done = {"list-rename": "renamed list", "list-archive": "archived list", "list-restore": "restored list"}[args.action]
+    return changed(done, send("PUT", f"/1/lists/{target['id']}", token, values), board=board.get("name"))
+
+
+def cmd_board_write(args: argparse.Namespace, home: Path) -> int:
+    token = connected_token(home, write=True)
+    not_blank(args.name, "board name")
+    if args.action == "board-create":
+        values = {"name": args.name, "desc": args.desc, "defaultLists": not args.no_lists}
+        if args.workspace:
+            orgs = get_json("/1/members/me/organizations", token, {"fields": "name,displayName"})
+            wanted = args.workspace.strip().lower()
+            match = [o for o in orgs if isinstance(o, dict) and wanted in
+                     (str(o.get("name", "")).lower(), str(o.get("displayName", "")).lower())] if isinstance(orgs, list) else []
+            if len(match) != 1:
+                raise HelperError(f"No single workspace named \"{clean(args.workspace)}\".")
+            values["idOrganization"] = check_id(match[0].get("id"), "workspace")
+        return changed("created board", send("POST", "/1/boards", token, values))
+    board = resolve_board(token, args.board)
+    values = {"name": args.name, "desc": args.desc}
+    if all(value is None for value in values.values()):
+        raise HelperError("Nothing to change: give --name or --desc.")
+    return changed("updated board", send("PUT", f"/1/boards/{board['id']}", token, values))
 
 
 class _LoginServer(http.server.HTTPServer):
@@ -435,8 +797,8 @@ def cmd_login(args: argparse.Namespace, home: Path) -> int:
     print("Open this page in the browser on this computer and click Allow:")
     print(url)
     if args.write:
-        print("Access is read and write for your boards and workspaces, for 30 days, so attachments can be uploaded and "
-              "members assigned. Revoke it any time with: agentfleet trello logout")
+        print("Access is read and write for your boards and workspaces, for 30 days, so cards, lists and boards can be "
+              "changed. Revoke it any time with: agentfleet trello logout")
     else:
         print("Access is read-only for your boards and workspaces, for 30 days. Revoke it any time with: agentfleet trello logout")
     if not args.no_browser:
@@ -497,32 +859,104 @@ def cmd_logout(args: argparse.Namespace, home: Path) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agentfleet trello", description="Read Trello card attachments, and with write access upload files and assign members.")
-    sub = parser.add_subparsers(dest="action", required=True)
-    login = sub.add_parser("login", help="connect through Trello's browser consent page (read-only, or read and write with --write; 30 days)")
+    parser = argparse.ArgumentParser(prog="agentfleet trello", description=(
+        "Work with Trello boards, lists and cards. Changes need: agentfleet trello login --write. "
+        "Boards, lists and cards are given by link, id or exact name; dates as YYYY-MM-DD or YYYY-MM-DDTHH:MM (UTC)."))
+    sub = parser.add_subparsers(dest="action", required=True, metavar="command")
+
+    def add(name: str, help_text: str, *positionals: tuple[str, str]):
+        command = sub.add_parser(name, help=help_text)
+        for arg, arg_help in positionals:
+            command.add_argument(arg, help=arg_help)
+        return command
+
+    CARD, BOARD = ("card", "card link or 8-character id"), ("board", "board link, id or exact name")
+    login = add("login", "connect through Trello's browser consent page (read-only, or read and write with --write; 30 days)")
     login.add_argument("--no-browser", action="store_true", help="print the link without opening a browser")
-    login.add_argument("--write", action="store_true", help="also allow uploads and member assignments (read and write)")
-    fetch = sub.add_parser("fetch", help="download a card's uploaded attachments")
-    fetch.add_argument("card", help="Trello card link or 8-character id")
+    login.add_argument("--write", action="store_true", help="also allow changes to boards, lists and cards")
+    add("status", "show whether Trello is connected")
+    add("logout", "revoke the Trello token and delete it from this computer")
+    # Read
+    add("me", "show the connected account")
+    add("boards", "list your boards").add_argument("--all", action="store_true", help="include closed boards")
+    add("board", "show a board with its lists, labels and members", BOARD)
+    add("lists", "list a board's lists", BOARD).add_argument("--all", action="store_true", help="include archived lists")
+    cards = add("cards", "list a board's cards, or one list's", BOARD)
+    cards.add_argument("--list", help="only this list (name or id)")
+    cards.add_argument("--all", action="store_true", help="include archived cards")
+    card = add("card", "read a card: description, labels, members, dates, checklists, attachments, comments and activity", CARD)
+    card.add_argument("--activity", type=int, default=50, choices=range(1, 1001), metavar="N", help="recent actions to include (default 50)")
+    search = add("search", "search cards and boards", ("query", "text to search for"))
+    search.add_argument("--board", help="only this board")
+    search.add_argument("--limit", type=int, default=20, choices=range(1, 1001), metavar="N", help="most cards to return (default 20)")
+    fetch = add("fetch", "download a card's uploaded attachments", CARD)
     fetch.add_argument("--out", metavar="DIR", help="save here (default: a new private temporary folder)")
     fetch.add_argument("--max-mb", type=positive_mb, default=DEFAULT_MAX_MB, help=f"skip files larger than this (default {DEFAULT_MAX_MB})")
-    attach = sub.add_parser("attach", help="upload a file to a card (needs login --write)")
-    attach.add_argument("card", help="Trello card link or 8-character id")
-    attach.add_argument("file", help="file to upload")
+    # Write: cards
+    create = add("create", "create a card", BOARD, ("list", "list name or id"), ("name", "card title"))
+    update = add("update", "change a card's title, description or dates", CARD)
+    for command in (create, update):
+        if command is update:
+            command.add_argument("--name", help="new title")
+        command.add_argument("--desc", help="description (Markdown)")
+        command.add_argument("--due", help="due date, or none to clear")
+        command.add_argument("--start", help="start date, or none to clear")
+    create.add_argument("--pos", help="top, bottom (default) or a number")
+    done = update.add_mutually_exclusive_group()
+    done.add_argument("--done", action="store_true", help="mark the due date complete")
+    done.add_argument("--not-done", action="store_true", help="mark the due date not complete")
+    move = add("move", "move a card to another list, or another board", CARD, ("list", "target list name or id"))
+    move.add_argument("--board", help="target board (default: the card's board)")
+    move.add_argument("--pos", help="top, bottom or a number")
+    add("archive", "archive a card (Trello's way to remove it; nothing is deleted)", CARD)
+    add("unarchive", "restore an archived card", CARD)
+    comment = add("comment", "add a comment to a card", CARD, ("text", "comment text"))
+    comment.add_argument("--edit", metavar="COMMENT_ID", help="replace this comment's text instead")
+    label = add("label", "add or remove a board label on a card", CARD)
+    label.add_argument("mode", choices=("add", "remove"))
+    label.add_argument("label", help="label name, or color for an unnamed label")
+    add("assign", "add a board member to a card", CARD, ("member", "the member's Trello username, such as @jane"))
+    add("unassign", "remove a member from a card", CARD, ("member", "the member's Trello username"))
+    checklist = add("checklist", "add a checklist, add an item, or check or uncheck an item", CARD)
+    checklist.add_argument("mode", choices=("add", "item", "check", "uncheck"))
+    checklist.add_argument("name", help="checklist name (add, item) or item text (check, uncheck)")
+    checklist.add_argument("text", nargs="?", help="new item text (item)")
+    attach = add("attach", "upload a file to a card", CARD, ("file", "file to upload"))
     attach.add_argument("--name", help="attachment name shown on the card (default: the file name)")
-    assign = sub.add_parser("assign", help="add a board member to a card (needs login --write)")
-    assign.add_argument("card", help="Trello card link or 8-character id")
-    assign.add_argument("member", help="the member's Trello username, such as @jane")
-    sub.add_parser("status", help="show whether Trello is connected")
-    sub.add_parser("logout", help="revoke the Trello token and delete it from this computer")
+    # Write: lists and boards
+    add("list-create", "create a list on a board", BOARD, ("name", "list name")).add_argument("--pos", help="top, bottom (default) or a number")
+    add("list-rename", "rename a list", BOARD, ("list", "list name or id"), ("name", "new name"))
+    add("list-archive", "archive a list (nothing is deleted)", BOARD, ("list", "list name or id"))
+    add("list-restore", "restore an archived list", BOARD, ("list", "list name or id"))
+    board_create = add("board-create", "create a board", ("name", "board name"))
+    board_create.add_argument("--desc", help="description")
+    board_create.add_argument("--workspace", help="workspace name (default: your personal boards)")
+    board_create.add_argument("--no-lists", action="store_true", help="skip Trello's default To Do, Doing and Done lists")
+    board_update = add("board-update", "rename a board or change its description", BOARD)
+    board_update.add_argument("--name", help="new name")
+    board_update.add_argument("--desc", help="new description")
     return parser
 
 
+WRITE_COMMANDS = ("create", "update", "move", "archive", "unarchive", "comment", "label", "assign", "unassign",
+                  "checklist", "attach", "list-create", "list-rename", "list-archive", "list-restore",
+                  "board-create", "board-update")
+
+
 def main(argv: list[str] | None = None, home: Path | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.action == "checklist" and (args.mode == "item") != bool(args.text):
+        parser.error("checklist item needs the checklist name and the item text; other modes take one value")
     home = home or Path.home()
-    handlers = {"login": cmd_login, "fetch": cmd_fetch, "attach": cmd_attach, "assign": cmd_assign,
-                "status": cmd_status, "logout": cmd_logout}
+    handlers = {"login": cmd_login, "status": cmd_status, "logout": cmd_logout, "me": cmd_me,
+                "boards": cmd_boards, "board": cmd_board, "lists": cmd_lists, "cards": cmd_cards, "card": cmd_card,
+                "search": cmd_search, "fetch": cmd_fetch, "create": cmd_create, "update": cmd_update,
+                "move": cmd_move, "archive": cmd_archive, "unarchive": cmd_archive, "comment": cmd_comment,
+                "label": cmd_label, "assign": cmd_assign, "unassign": cmd_unassign, "checklist": cmd_checklist,
+                "attach": cmd_attach, "list-create": cmd_list_write, "list-rename": cmd_list_write,
+                "list-archive": cmd_list_write, "list-restore": cmd_list_write,
+                "board-create": cmd_board_write, "board-update": cmd_board_write}
     try:
         return handlers[args.action](args, home)
     except HelperError as error:

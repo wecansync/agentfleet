@@ -1632,7 +1632,7 @@ def cmd_trello(paths: Paths, args: argparse.Namespace) -> int:
     try:
         import trello_attachments
     except ImportError:
-        print("agentfleet: Trello attachment support is missing; reinstall AgentFleet", file=sys.stderr)
+        print("agentfleet: Trello support is missing; reinstall AgentFleet", file=sys.stderr)
         return 1
     return trello_attachments.main(args.trello_args, paths.home)
 
@@ -2382,7 +2382,7 @@ def main() -> int:
     ci.add_argument("--php", metavar="VERSION|PATH", help="run the tests with this PHP, e.g. 8.3 or /usr/bin/php8.3")
     ci.add_argument("--memory-limit", metavar="SIZE", help="PHP memory_limit for the tests, e.g. 1G or -1")
     ci.add_argument("--env", metavar="NAME=VALUE", action="append", help="extra environment variable for the tests (repeatable)")
-    trello = sub.add_parser("trello", help="download Trello card attachments (login, fetch, status, logout)", add_help=False)
+    trello = sub.add_parser("trello", help="work with Trello boards, lists and cards without the MCP (run: agentfleet trello --help)", add_help=False)
     trello.add_argument("trello_args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
     sugg = sub.add_parser("suggest", help="propose plugins, MCP servers, mods, and hooks for the project")
     sugg.add_argument("--project", metavar="DIR", help="project directory to scan")
