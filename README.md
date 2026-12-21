@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.34.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.35.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -238,6 +238,35 @@ cards) before acting; show every change and wait for your OK; never move cards
 between lists, change members, labels or due dates unless asked; and write
 descriptions and comments for non-developers, with no technical details and no
 time estimates unless you ask for them.
+
+#### Boards, lists and cards without the MCP
+
+`agentfleet trello` covers what the MCP does for boards, lists and cards, so
+Trello keeps working when the MCP is off or not connected. It uses its own
+connection (below). Output is compact JSON; boards, lists and cards are given by
+link, id or exact name.
+
+```sh
+agentfleet trello boards                      # your boards
+agentfleet trello board Sportstown            # lists, labels and members
+agentfleet trello cards Sportstown --list "To Do"
+agentfleet trello card https://trello.com/c/AbCd1234   # everything on one card, comments and activity included
+agentfleet trello search "login bug" --board Sportstown
+# With write access (login --write); Claude runs these only after you approve the exact change:
+agentfleet trello create Sportstown "To Do" "Fix the login page" --desc "..." --due 2027-01-05
+agentfleet trello update AbCd1234 --due none --done
+agentfleet trello move AbCd1234 Done
+agentfleet trello comment AbCd1234 "Ready for review"
+agentfleet trello label AbCd1234 add Urgent
+agentfleet trello checklist AbCd1234 item QA "Check the Arabic layout"
+agentfleet trello list-create Sportstown Review
+agentfleet trello board-create "Client X" --workspace WeCanSync
+```
+
+Nothing deletes: `archive`, `list-archive` and their `unarchive` and
+`list-restore` counterparts are the way to remove and bring back. lane-guard
+blocks every change command in lanes. Run `agentfleet trello --help` for all of
+them.
 
 #### Reading card attachments
 

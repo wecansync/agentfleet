@@ -62,7 +62,7 @@
       <p class="lede">AgentFleet installs 19 native Claude Code subagents ("lanes"), each named for a role — plan, implement, review, test — never a model. Point it at your Claude subscription, an Anthropic API key, or any Anthropic-compatible gateway, and every lane gets the best-fit model automatically.</p>
 
       <p>One command installs and updates; a wizard configures everything.</p>
-      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.34.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 21, 2026</span> &middot; <a href="#changelog">What's new</a></p>
+      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.35.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 21, 2026</span> &middot; <a href="#changelog">What's new</a></p>
 
       <div class="tabs" id="install-tabs">
         <div role="tablist" aria-label="Operating system">
@@ -434,19 +434,27 @@ agentfleet save &lt;name&gt;       # name the current setup</code></pre>
 
     <div class="release-card">
       <div class="release-head">
-        <span class="release-version" data-latest-version>v2.34.0</span>
+        <span class="release-version" data-latest-version>v2.35.0</span>
         <span class="release-date" data-latest-date>December 21, 2026</span>
       </div>
-      <p>Research lanes can search the web again when your provider has no WebSearch, with no account needed to start.</p>
+      <p>Trello keeps working without its MCP: <code class="il">agentfleet trello</code> now reads and changes boards, lists and cards.</p>
       <ul class="release-list">
-        <li>Claude Code's WebSearch is missing through Bedrock and third-party gateways. New installs add Exa's hosted search, which the research lane uses instead.</li>
-        <li>It works without signing in up to a small free limit; sign in through <code class="il">/mcp</code> (free, no card) for more. Turn it off with <code class="il">agentfleet config exa off</code>.</li>
-        <li><code class="il">agentfleet doctor</code> tells existing installs when web research has no search tool.</li>
+        <li>Find boards, lists and cards, and read a whole card with its comments, checklists and activity in one call.</li>
+        <li>Create, update, move, comment, label, assign and archive cards, and create, rename or archive lists and boards, after you approve each change. Nothing is ever deleted.</li>
+        <li>lane-guard 1.10.0 keeps every change command out of lanes.</li>
       </ul>
     </div>
 
     <h3 class="version-history-heading">Version history</h3>
     <div class="version-history">
+      <details class="version-item">
+        <summary><span class="release-version">v2.34.0</span><span class="release-date">December 21, 2026</span><span class="version-summary">Research lanes can search the web again when your provider has no WebSearch.</span></summary>
+        <ul class="release-list">
+          <li>Claude Code's WebSearch is missing through Bedrock and third-party gateways. New installs add Exa's hosted search, which the research lane uses instead.</li>
+          <li>It works without signing in up to a small free limit; sign in through <code class="il">/mcp</code> (free, no card) for more. Turn it off with <code class="il">agentfleet config exa off</code>.</li>
+          <li><code class="il">agentfleet doctor</code> tells existing installs when web research has no search tool.</li>
+        </ul>
+      </details>
       <details class="version-item">
         <summary><span class="release-version">v2.33.0</span><span class="release-date">December 17, 2026</span><span class="version-summary">Claude can upload files to Trello cards and assign board members, after you approve each change.</span></summary>
         <ul class="release-list">

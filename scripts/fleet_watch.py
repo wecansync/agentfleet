@@ -900,7 +900,14 @@ def _runs_agentfleet_ci(raw: list[str]) -> bool:
     return entry is not None and "ci" in raw[entry + 1:] and "--no-status" not in raw
 
 
-TRELLO_WRITE_ACTIONS = {"attach", "assign"}
+# Every `agentfleet trello` command that changes Trello; mirrors lane-guard's rules.ts
+# and WRITE_COMMANDS in trello_attachments.py.
+TRELLO_WRITE_ACTIONS = {"create", "update", "move", "archive", "unarchive", "comment", "label", "assign", "unassign", "checklist", "attach", "list-create", "list-rename", "list-archive", "list-restore", "board-create", "board-update"}
+
+
+def _trello_action(rest: list[str]) -> str | None:
+    """The subcommand: the first word that is not an option."""
+    return next((w for w in rest if not w.startswith("-")), None)
 
 
 def _runs_trello_write(raw: list[str]) -> bool:
@@ -908,12 +915,12 @@ def _runs_trello_write(raw: list[str]) -> bool:
     # The helper file, or the module name under `python3 -m trello_attachments`.
     helper = next((i for i, name in enumerate(names) if name in ("trello_attachments.py", "trello_attachments")), None)
     if helper is not None:
-        return any(w in TRELLO_WRITE_ACTIONS for w in raw[helper + 1:])
+        return _trello_action(raw[helper + 1:]) in TRELLO_WRITE_ACTIONS
     entry = next((i for i, name in enumerate(names) if name in AGENTFLEET_ENTRIES), None)
     if entry is None or "trello" not in raw[entry + 1:]:
         return False
     trello = raw.index("trello", entry + 1)
-    return any(w in TRELLO_WRITE_ACTIONS for w in raw[trello + 1:])
+    return _trello_action(raw[trello + 1:]) in TRELLO_WRITE_ACTIONS
 
 
 def _segment_reason(segment: str) -> str | None:

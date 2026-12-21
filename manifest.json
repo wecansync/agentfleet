@@ -1,6 +1,6 @@
 {
   "format": "claude-agents-config.bundle.v1",
-  "version": "2.34.0",
+  "version": "2.35.0",
   "files": [
     {
       "path": ".agentfleet-ci",
@@ -19,7 +19,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "cd3f51d06a715f31b10dce4c1455966f0fa42b1aa4a9a9b1b893b39ca33b5b14",
+      "sha256": "ae932d4ec95761765c0f6c7c75e7195e04d9ccdf0972ef4acfc6453741555a70",
       "mode": "0o644"
     },
     {
@@ -39,12 +39,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "d87ec1ec5f91446f6bbfe18d6da26ceb2a93a59666b8e816c0b67892f6187e5f",
+      "sha256": "17bb9584e4790e5debcd6fca9ad924597edee658047d78eb0762eb196c18d3a8",
       "mode": "0o644"
     },
     {
       "path": "VERSION",
-      "sha256": "1bdc125edf369a8741564350bbb3a3241ac94ea0583cf309ad2784488f8f3398",
+      "sha256": "929cb892dec8dd60c27530a08c79a960889531bed05425ade4f89d355ae60418",
       "mode": "0o644"
     },
     {
@@ -144,7 +144,7 @@
     },
     {
       "path": "bin/agentfleet",
-      "sha256": "930fdff2a36eeea811c67f2bddcf2e5602cb27dfab2e843a593a797b999a219c",
+      "sha256": "d3db6180f9dc789d400c2ebd04ad93effaf72205e6c575081b16d3a67c27002a",
       "mode": "0o755"
     },
     {
@@ -169,7 +169,7 @@
     },
     {
       "path": "config/agentfleet.md",
-      "sha256": "937e2a4c4860578ec944abb1e958e8b27196b92b1469ec9c00e7a9381d433d59",
+      "sha256": "16be9bff61d932d02df4255ae0855b8dac556128816f958dd5d4291f6cdc19ee",
       "mode": "0o644"
     },
     {
@@ -389,12 +389,12 @@
     },
     {
       "path": "mods/lane-guard/.claude-plugin/plugin.json",
-      "sha256": "ca8fc2c7abcffe950e7d4a897b4c5458cb7c85f84e2e93e26059ddd9c466bc90",
+      "sha256": "57c652f6464fc3c0d1729ed2cc7329b8f5ae809f138caeda28d4c1d11954e147",
       "mode": "0o644"
     },
     {
       "path": "mods/lane-guard/README.md",
-      "sha256": "db1f02900deb9dc6de6d5f4dbda6baa6a6144afa831da43c69bd2d558018ad69",
+      "sha256": "77199a6b79d4b81817e760906364d8383d09bbd63dafbe52b9b96c6f26cb919c",
       "mode": "0o644"
     },
     {
@@ -419,7 +419,7 @@
     },
     {
       "path": "mods/lane-guard/hooks/rules.ts",
-      "sha256": "9ad231714589874c4f9acf281b330472d7c26b17444d2c3de192e662a8143fb0",
+      "sha256": "3cc57438e7881f47b55276518634cfa35fdbf4324e3a16d83d09030e5f9c8424",
       "mode": "0o644"
     },
     {
@@ -429,12 +429,12 @@
     },
     {
       "path": "mods/lane-guard/tests/cases.json",
-      "sha256": "498c750550b03b553421b5e6edf5ae63d09b5e2a022066f2afff3b641c5dc721",
+      "sha256": "c23d863ca9fac9f29beeddb70028b4d1a89c86249e1b5d8cee9c9fb1010a8e59",
       "mode": "0o644"
     },
     {
       "path": "mods/lane-guard/tests/cases.ts",
-      "sha256": "f18f544b593731883d4532ba9e4292643cc944c8b72b4ff733842011ef6446b1",
+      "sha256": "e3535b62a1f2cbe066f426c64a6016369de629e75dea9d84c08f48c677ddc828",
       "mode": "0o644"
     },
     {
@@ -569,7 +569,7 @@
     },
     {
       "path": "scripts/fleet_watch.py",
-      "sha256": "088836929e46a28a6c50103eaa491862bd097b991459ab8f5687bc64a0f3de37",
+      "sha256": "a19465e8b63c1fc921373790aa16bd565ded1df67dbd7530114e37af3c869d44",
       "mode": "0o644"
     },
     {
@@ -619,7 +619,7 @@
     },
     {
       "path": "scripts/trello_attachments.py",
-      "sha256": "1e137534f825a2e18a6b726dcacaf375340064936074470beaf547838ab7582e",
+      "sha256": "666f2272e7bcc929dba5e006e3d3d42ab79a99556114bbe58317ac368ab79887",
       "mode": "0o644"
     },
     {
@@ -634,7 +634,7 @@
     },
     {
       "path": "skills/fleet-trello/SKILL.md",
-      "sha256": "bf87838839f8f2d04cf2cc79e708f41f9a0743a56d976f8651ebc9064c21a66e",
+      "sha256": "25e48ce5a56da68479c08950b71eea6150a6f20125abd6cb5198a91964724b3c",
       "mode": "0o644"
     },
     {
@@ -799,7 +799,7 @@
     },
     {
       "path": "tests/test_trello_attachments.py",
-      "sha256": "7605cc64a5185e7f437ddfcfa8f4e8e6866acf15242a60af0a3e5a1c3a4f7125",
+      "sha256": "f27f2a3b57236f43e3aaac56adfc7d13cf85c5383ce9afcb4442deb4c483d965",
       "mode": "0o644"
     },
     {
@@ -824,7 +824,7 @@
     },
     {
       "path": "tests/test_work_style.py",
-      "sha256": "e7eb2c34a11a56bf9ee5d4b695e73361323e5bdf2d196ca7724991190ddea9b3",
+      "sha256": "a626d4178d4a265821727a212e759cdceadcbda2b11141c6c351373cb2bf62d3",
       "mode": "0o644"
     },
     {

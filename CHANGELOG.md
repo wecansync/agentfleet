@@ -3,6 +3,17 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.35.0] - 2026-12-21
+
+### Added
+
+- `agentfleet trello` now covers boards, lists and cards like the Trello MCP, so Trello keeps working when the MCP is off. Read: `me`, `boards`, `board`, `lists`, `cards`, `card` (description, labels, members, dates, checklists, attachments, comments and activity in one call) and `search`. Change, with `login --write`: `create`, `update`, `move`, `archive`, `unarchive`, `comment` (add or edit), `label`, `unassign`, `checklist` (add, item, check, uncheck), `list-create`, `list-rename`, `list-archive`, `list-restore`, `board-create` and `board-update`, next to the existing `attach` and `assign`. Output is compact JSON. Nothing deletes: archiving is the way to remove.
+- Policy and the `fleet-trello` skill: use the MCP when connected, otherwise `agentfleet trello`; every change still needs the user's approval of that exact change.
+
+### Changed
+
+- lane-guard 1.10.0: `[trello-write]` blocks every `agentfleet trello` change command in lanes, and checks only the subcommand, so `agentfleet trello search update` stays a read.
+
 ## [2.34.0] - 2026-12-21
 
 ### Added

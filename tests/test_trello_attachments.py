@@ -15,6 +15,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -207,6 +208,183 @@ class TrelloAttachmentTests(unittest.TestCase):
         unknown = run("ci", "--no-such-option")
         self.assertEqual(unknown.returncode, 2)
         self.assertIn("unrecognized arguments", unknown.stderr)
+
+
+BOARD, OTHER = "b" * 24, "f" * 24
+TODO, DONE, INBOX = "1" * 24, "2" * 24, "3" * 24
+URGENT, GREEN = "4" * 24, "5" * 24
+ITEM, CHECKLIST, COMMENT = "6" * 24, "7" * 24, "a" * 24
+
+
+class TrelloCardTests(unittest.TestCase):
+    """Boards, lists and cards through the helper, as the Trello MCP offers them."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.calls = []
+        original = helper._OPENER.open
+        helper._OPENER.open = self.fake_open
+        self.addCleanup(setattr, helper._OPENER, "open", original)
+
+    def fake_open(self, request, timeout=0):
+        url = request.full_url
+        method = request.method
+        body = urllib.parse.parse_qs(request.data.decode(), keep_blank_values=True) if request.data else {}
+        self.calls.append((method, url, body, request.headers.get("Authorization")))
+        path = urllib.parse.urlsplit(url).path
+        boards = [{"id": BOARD, "name": "Sportstown", "shortLink": "BoArD123"},
+                  {"id": OTHER, "name": "Other", "shortLink": "OtHeR123"}]
+        lists = {BOARD: [{"id": TODO, "name": "To Do"}, {"id": DONE, "name": "Done"}],
+                 OTHER: [{"id": INBOX, "name": "Inbox"}]}
+        card = {"id": CARD, "name": "Card", "idBoard": BOARD, "idList": TODO, "idMembers": ["9" * 24],
+                "idLabels": [GREEN], "url": "https://trello.com/c/CQpK8Jmv"}
+        routes = {
+            ("GET", "/1/members/me/boards"): boards,
+            ("GET", "/1/members/me"): {"id": "8" * 24, "username": "tester"},
+            ("GET", "/1/members/me/organizations"): [{"id": "0" * 24, "name": "wecansync", "displayName": "WeCanSync"}],
+            ("GET", f"/1/boards/{BOARD}"): {"id": BOARD, "name": "Sportstown"},
+            ("GET", "/1/boards/BoArD123"): {"id": BOARD, "name": "Sportstown"},
+            ("GET", f"/1/boards/{BOARD}/lists"): lists[BOARD],
+            ("GET", f"/1/boards/{OTHER}/lists"): lists[OTHER],
+            ("GET", f"/1/lists/{TODO}/cards"): [card],
+            ("GET", f"/1/boards/{BOARD}/cards/open"): [card],
+            ("GET", f"/1/boards/{BOARD}/labels"): [{"id": URGENT, "name": "Urgent", "color": "red"},
+                                                   {"id": GREEN, "name": "", "color": "green"}],
+            ("GET", f"/1/boards/{BOARD}/members"): [{"id": "9" * 24, "username": "sam"},
+                                                    {"id": "8" * 24, "username": "jane"}],
+            ("GET", "/1/cards/CQpK8Jmv"): card,
+            ("GET", f"/1/cards/{CARD}/checklists"): [{"id": CHECKLIST, "name": "QA", "checkItems": [
+                {"id": ITEM, "name": "Write tests", "state": "incomplete"}]}],
+            ("GET", "/1/search"): {"cards": [card], "boards": boards[:1], "actions": ["ignored"]},
+        }
+        if (method, path) in routes:
+            return _Response(json.dumps(routes[(method, path)]).encode())
+        if method in ("POST", "PUT", "DELETE"):
+            return _Response(json.dumps({"id": "e" * 24, "name": (body.get("name") or ["x"])[0]}).encode())
+        raise urllib.error.HTTPError(url, 404, "missing", {}, None)
+
+    def run_cli(self, *argv) -> tuple[int, object]:
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out, \
+                mock.patch("sys.stderr", new_callable=io.StringIO):
+            code = helper.main(list(argv), self.home)
+        text = out.getvalue().strip()
+        return code, (json.loads(text) if text.startswith(("{", "[")) else text)
+
+    def writes(self) -> list[tuple[str, str, dict]]:
+        return [(m, urllib.parse.urlsplit(u).path, b) for m, u, b, _ in self.calls if m != "GET"]
+
+    def test_read_commands_find_boards_lists_and_cards_and_read_a_whole_card(self):
+        helper.save_credentials(self.home, TOKEN, "tester", "read")
+        self.assertEqual(self.run_cli("boards")[1][0]["name"], "Sportstown")
+        self.assertEqual(self.run_cli("lists", "sportstown")[1][1]["name"], "Done")  # names match case-insensitively
+        code, cards = self.run_cli("cards", "https://trello.com/b/BoArD123/sportstown", "--list", "to do")
+        self.assertEqual((code, cards[0]["id"]), (0, CARD))
+        self.assertEqual(self.run_cli("card", "https://trello.com/c/CQpK8Jmv/x")[0], 0)
+        card_query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.calls[-1][1]).query)
+        for key in ("checklists", "attachments", "members", "actions"):
+            self.assertIn(key, card_query)  # one call returns the whole card, comments and activity included
+        code, found = self.run_cli("search", "login bug", "--board", "Sportstown")
+        self.assertEqual((code, sorted(found)), (0, ["boards", "cards"]))
+        self.assertIn("idBoards=" + BOARD, self.calls[-1][1])
+        self.assertEqual(self.run_cli("lists", "No such board")[0], 1)
+        self.assertEqual(helper.date_value("2027-01-05T10:00"), "2027-01-05T10:00Z")  # no zone means UTC
+        self.assertEqual(helper.date_value("2027-01-05T10:00+03:00"), "2027-01-05T10:00+03:00")
+        self.assertEqual(self.writes(), [])
+        self.assertTrue(all(u.startswith("https://api.trello.com/") and TOKEN in a for _, u, _, a in self.calls))
+
+    def test_write_commands_change_cards_lists_and_boards_and_never_delete_them(self):
+        helper.save_credentials(self.home, TOKEN, "tester", "read,write")
+        ok = lambda *argv: self.assertEqual(self.run_cli(*argv)[0], 0, argv)
+        ok("create", "Sportstown", "To Do", "New card", "--desc", "Line 1\nLine 2", "--due", "2027-01-05")
+        ok("update", "CQpK8Jmv", "--name", "Renamed", "--due", "none", "--done")
+        ok("move", "CQpK8Jmv", "Done", "--pos", "top")
+        ok("move", "CQpK8Jmv", "Inbox", "--board", "Other")
+        ok("archive", "CQpK8Jmv")
+        ok("unarchive", "CQpK8Jmv")
+        ok("comment", "CQpK8Jmv", "Ready for review")
+        ok("comment", "CQpK8Jmv", "Edited", "--edit", COMMENT)
+        ok("label", "CQpK8Jmv", "add", "urgent")
+        ok("label", "CQpK8Jmv", "remove", "green")
+        ok("unassign", "CQpK8Jmv", "@sam")
+        ok("checklist", "CQpK8Jmv", "add", "Release")
+        ok("checklist", "CQpK8Jmv", "item", "QA", "Check Arabic layout")
+        ok("checklist", "CQpK8Jmv", "check", "write tests")
+        ok("list-create", "Sportstown", "Review")
+        ok("list-rename", "Sportstown", "Done", "Shipped")
+        ok("list-archive", "Sportstown", "To Do")
+        ok("board-create", "Client X", "--workspace", "WeCanSync", "--no-lists")
+        ok("board-update", "Sportstown", "--desc", "Main board")
+        writes = self.writes()
+        expected = [
+            ("POST", "/1/cards", {"idList": [TODO], "name": ["New card"], "desc": ["Line 1\nLine 2"],
+                                  "due": ["2027-01-05T09:00:00.000Z"], "pos": ["bottom"]}),
+            ("PUT", f"/1/cards/{CARD}", {"name": ["Renamed"], "dueComplete": ["true"]}),
+            ("PUT", f"/1/cards/{CARD}", {"idList": [DONE], "pos": ["top"]}),
+            ("PUT", f"/1/cards/{CARD}", {"idList": [INBOX], "idBoard": [OTHER]}),
+            ("PUT", f"/1/cards/{CARD}", {"closed": ["true"]}),
+            ("PUT", f"/1/cards/{CARD}", {"closed": ["false"]}),
+            ("POST", f"/1/cards/{CARD}/actions/comments", {"text": ["Ready for review"]}),
+            ("PUT", f"/1/cards/{CARD}/actions/{COMMENT}/comments", {"text": ["Edited"]}),
+            ("POST", f"/1/cards/{CARD}/idLabels", {"value": [URGENT]}),
+            ("DELETE", f"/1/cards/{CARD}/idLabels/{GREEN}", {}),
+            ("DELETE", f"/1/cards/{CARD}/idMembers/{'9' * 24}", {}),
+            ("POST", f"/1/cards/{CARD}/checklists", {"name": ["Release"]}),
+            ("POST", f"/1/checklists/{CHECKLIST}/checkItems", {"name": ["Check Arabic layout"], "pos": ["bottom"]}),
+            ("PUT", f"/1/cards/{CARD}/checkItem/{ITEM}", {"state": ["complete"]}),
+            ("POST", "/1/lists", {"name": ["Review"], "idBoard": [BOARD], "pos": ["bottom"]}),
+            ("PUT", f"/1/lists/{DONE}", {"name": ["Shipped"]}),
+            ("PUT", f"/1/lists/{TODO}", {"closed": ["true"]}),
+            ("POST", "/1/boards", {"name": ["Client X"], "defaultLists": ["false"], "idOrganization": ["0" * 24]}),
+            ("PUT", f"/1/boards/{BOARD}", {"desc": ["Main board"]}),
+        ]
+        self.assertEqual(len(writes), len(expected))
+        for (method, path, body), (want_method, want_path, want_body) in zip(writes, expected):
+            self.assertEqual((method, path), (want_method, want_path))
+            for key, value in want_body.items():
+                self.assertEqual(body.get(key), value, (path, key))
+        self.assertEqual(writes[1][2].get("due"), ["null"])  # "none" clears the date
+        # Removing is archiving: the only DELETE calls take a label or member off a card.
+        self.assertTrue(all("/idLabels/" in p or "/idMembers/" in p for m, p, _ in writes if m == "DELETE"))
+        # A label or member already in the requested state is left alone.
+        self.calls.clear()
+        self.assertEqual(self.run_cli("label", "CQpK8Jmv", "add", "green")[1]["done"], "no change")
+        self.assertEqual(self.run_cli("unassign", "CQpK8Jmv", "jane")[1]["done"], "no change")
+        self.assertEqual(self.writes(), [])
+
+    def test_read_only_connection_refuses_every_write_before_calling_trello(self):
+        helper.save_credentials(self.home, TOKEN, "tester", "read")
+        samples = {"create": ["B", "L", "N"], "update": ["CQpK8Jmv", "--name", "N"], "move": ["CQpK8Jmv", "L"],
+                   "archive": ["CQpK8Jmv"], "unarchive": ["CQpK8Jmv"], "comment": ["CQpK8Jmv", "x"],
+                   "label": ["CQpK8Jmv", "add", "x"], "assign": ["CQpK8Jmv", "jane"], "unassign": ["CQpK8Jmv", "jane"],
+                   "checklist": ["CQpK8Jmv", "add", "x"], "attach": ["CQpK8Jmv", __file__],
+                   "list-create": ["B", "N"], "list-rename": ["B", "L", "N"], "list-archive": ["B", "L"],
+                   "list-restore": ["B", "L"], "board-create": ["N"], "board-update": ["B", "--name", "N"]}
+        self.assertEqual(sorted(samples), sorted(helper.WRITE_COMMANDS))
+        for command, argv in samples.items():
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                self.assertEqual(helper.main([command, *argv], self.home), 1, command)
+            self.assertIn("login --write", err.getvalue(), command)
+        self.assertEqual(self.calls, [])
+
+    def test_bad_values_are_refused_before_any_change(self):
+        helper.save_credentials(self.home, TOKEN, "tester", "read,write")
+        for argv in (["create", "Sportstown", "To Do", "N", "--due", "next friday"],
+                     ["create", "Sportstown", "To Do", "N", "--pos", "middle"],
+                     ["create", "Sportstown", "Nope", "N"],
+                     ["update", "CQpK8Jmv"],
+                     ["label", "CQpK8Jmv", "add", "missing"],
+                     ["comment", "CQpK8Jmv", "x", "--edit", "not-an-id"],
+                     ["checklist", "CQpK8Jmv", "check", "no such item"],
+                     ["board-create", "N", "--workspace", "unknown"],
+                     ["update", "CQpK8Jmv", "--name", " "],
+                     ["comment", "CQpK8Jmv", " "]):
+            with mock.patch("sys.stderr", new_callable=io.StringIO):
+                self.assertEqual(helper.main(argv, self.home), 1, argv)
+        with mock.patch("sys.stderr", new_callable=io.StringIO), self.assertRaises(SystemExit):
+            helper.main(["checklist", "CQpK8Jmv", "item", "QA"], self.home)  # an item needs its text
+        self.assertEqual(self.writes(), [])
 
 
 if __name__ == "__main__":
