@@ -25,6 +25,10 @@ class WorkStyleTests(unittest.TestCase):
         self.home = self.root / "home"
         self.claude = self.home / ".claude"
         self.claude.mkdir(parents=True)
+        # A recent scan marker: the hook starts no background scan that could
+        # still be writing while this folder is removed.
+        (self.home / ".claude" / "agentfleet").mkdir()
+        (self.home / ".claude" / "agentfleet" / ".suggestions-refresh").touch(mode=0o600)
         self.project = self.root / "project"
         self.project.mkdir()
         # A fake claude first on PATH and no inherited provider credentials.
@@ -122,7 +126,7 @@ class WorkStyleTests(unittest.TestCase):
 
     def test_config_work_style_renders_only_managed_policy(self):
         store = self.claude / "agentfleet"
-        store.mkdir(parents=True)
+        store.mkdir(parents=True, exist_ok=True)
         template = (ROOT / "config" / "agentfleet.md").read_text(encoding="utf-8")
         (store / "policy-template.md").write_text(template, encoding="utf-8")
         result = self.cli("config", "work-style", "direct")
@@ -137,7 +141,7 @@ class WorkStyleTests(unittest.TestCase):
 
     def test_config_work_style_preserves_unmarked_policy_and_rejects_invalid_style(self):
         store = self.claude / "agentfleet"
-        store.mkdir(parents=True)
+        store.mkdir(parents=True, exist_ok=True)
         (store / "policy-template.md").write_text((ROOT / "config" / "agentfleet.md").read_text(encoding="utf-8"), encoding="utf-8")
         rules = self.claude / "rules"
         rules.mkdir()
@@ -152,7 +156,7 @@ class WorkStyleTests(unittest.TestCase):
 
     def test_config_keeps_a_managed_policy_with_user_edits(self):
         store = self.claude / "agentfleet"
-        store.mkdir(parents=True)
+        store.mkdir(parents=True, exist_ok=True)
         template = (ROOT / "config" / "agentfleet.md").read_text(encoding="utf-8")
         (store / "policy-template.md").write_text(template, encoding="utf-8")
         self.assertEqual(self.cli("config", "work-style", "balanced").returncode, 0)
@@ -284,7 +288,7 @@ class WorkStyleTests(unittest.TestCase):
 
     def test_config_branch_check_rerenders_policy_and_keeps_other_choices(self):
         store = self.claude / "agentfleet"
-        store.mkdir(parents=True)
+        store.mkdir(parents=True, exist_ok=True)
         template = (ROOT / "config" / "agentfleet.md").read_text(encoding="utf-8")
         (store / "policy-template.md").write_text(template, encoding="utf-8")
         self.assertIn("branch-check: on (default)", self.cli("config").stdout)
@@ -305,7 +309,7 @@ class WorkStyleTests(unittest.TestCase):
 
     def test_config_ask_first_rerenders_policy_and_keeps_work_style(self):
         store = self.claude / "agentfleet"
-        store.mkdir(parents=True)
+        store.mkdir(parents=True, exist_ok=True)
         template = (ROOT / "config" / "agentfleet.md").read_text(encoding="utf-8")
         (store / "policy-template.md").write_text(template, encoding="utf-8")
         self.assertIn("ask-first: on (default)", self.cli("config").stdout)
@@ -329,7 +333,7 @@ class WorkStyleTests(unittest.TestCase):
 
     def test_preset_carries_ask_first(self):
         store = self.claude / "agentfleet"
-        store.mkdir(parents=True)
+        store.mkdir(parents=True, exist_ok=True)
         template = (ROOT / "config" / "agentfleet.md").read_text(encoding="utf-8")
         (store / "policy-template.md").write_text(template, encoding="utf-8")
         preset = self.root / "preset.json"

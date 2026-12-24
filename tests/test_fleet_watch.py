@@ -52,6 +52,10 @@ class FleetWatchTests(unittest.TestCase):
         self.home = self.root / "home"
         (self.home / ".claude").mkdir(parents=True)
         self.project = self.root / "project"
+        # A recent scan marker: the hook starts no background scan that could
+        # still be writing while this folder is removed.
+        (self.home / ".claude" / "agentfleet").mkdir()
+        (self.home / ".claude" / "agentfleet" / ".suggestions-refresh").touch(mode=0o600)
         self.project.mkdir()
         self.session = "session-123"
         self.transcript = self.project / f"{self.session}.jsonl"
@@ -775,7 +779,7 @@ class FleetWatchTests(unittest.TestCase):
 
     def test_corrupted_state_recovers_modes_and_report(self):
         store = self.home / ".claude" / "agentfleet"
-        store.mkdir(parents=True)
+        store.mkdir(parents=True, exist_ok=True)
         (store / "watch-state.json").write_text("{not json", encoding="utf-8")
         self.write_records(self.agent, [
             assistant("ok", [tool("Write", {"file_path": str(self.project / "x.txt")})]),

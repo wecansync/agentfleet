@@ -287,18 +287,27 @@ def leave(reason, prompt, lane=None):
 
 
 suggestion_home = Path(os.environ.get("CLAUDE_FLEET_HOME", Path(__file__).resolve().parent.parent)).expanduser()
-if fleet_suggest is not None and hasattr(fleet_suggest, "pending_notice"):
+# The scan runs in the background: a prompt never waits for it. The status band
+# reads the same saved result, so it is refreshed whether or not a notice shows.
+if fleet_suggest is not None and hasattr(fleet_suggest, "refresh_if_due") and project_dir:
+    fleet_suggest.refresh_if_due(project_dir, suggestion_home)
+
+
+def suggestion_notice():
+    """The saved suggestion notice, unless the status band already shows it."""
+    if fleet_suggest is None or not project_dir:
+        return None
     try:
-        # Recorded as shown by emit_context only once it is printed.
-        candidate = fleet_suggest.pending_notice(project_dir, suggestion_home)
-        try:
-            settings = json.loads((suggestion_home / ".claude" / "settings.json").read_text(encoding="utf-8"))
-            band_enabled = settings.get("enabledPlugins", {}).get("fleet-status@agentfleet") is True
-        except (OSError, ValueError, AttributeError):
-            band_enabled = False
-        pending_suggestion = None if band_enabled else candidate
+        settings = json.loads((suggestion_home / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        if settings.get("enabledPlugins", {}).get("fleet-status@agentfleet") is True:
+            return None
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        return fleet_suggest.pending_notice(project_dir, suggestion_home)
     except Exception:
-        pending_suggestion = None
+        return None
+
 
 if not prompt:
     emit_context(watcher_lines)
@@ -310,6 +319,8 @@ if len(prompt) < 12:
     leave("too-short", prompt)
 if SKIP.match(prompt):
     leave("skip-phrase", prompt)
+# Recorded as shown by emit_context only once it is printed.
+pending_suggestion = suggestion_notice()
 if ALREADY_ROUTED.search(prompt):
     leave("already-named", prompt)
 if INLINE.search(prompt):

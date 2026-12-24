@@ -62,7 +62,7 @@
       <p class="lede">AgentFleet installs 19 native Claude Code subagents ("lanes"), each named for a role — plan, implement, review, test — never a model. Point it at your Claude subscription, an Anthropic API key, or any Anthropic-compatible gateway, and every lane gets the best-fit model automatically.</p>
 
       <p>One command installs and updates; a wizard configures everything.</p>
-      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.35.0</span> &middot; <span class="latest-badge-date" data-latest-date>December 21, 2026</span> &middot; <a href="#changelog">What's new</a></p>
+      <p class="latest-badge"><span class="latest-badge-version" data-latest-version>v2.35.1</span> &middot; <span class="latest-badge-date" data-latest-date>December 24, 2026</span> &middot; <a href="#changelog">What's new</a></p>
 
       <div class="tabs" id="install-tabs">
         <div role="tablist" aria-label="Operating system">
@@ -434,19 +434,26 @@ agentfleet save &lt;name&gt;       # name the current setup</code></pre>
 
     <div class="release-card">
       <div class="release-head">
-        <span class="release-version" data-latest-version>v2.35.0</span>
-        <span class="release-date" data-latest-date>December 21, 2026</span>
+        <span class="release-version" data-latest-version>v2.35.1</span>
+        <span class="release-date" data-latest-date>December 24, 2026</span>
       </div>
-      <p>Trello keeps working without its MCP: <code class="il">agentfleet trello</code> now reads and changes boards, lists and cards.</p>
+      <p>Prompts no longer wait for a project scan, which could time out in large repositories.</p>
       <ul class="release-list">
-        <li>Find boards, lists and cards, and read a whole card with its comments, checklists and activity in one call.</li>
-        <li>Create, update, move, comment, label, assign and archive cards, and create, rename or archive lists and boards, after you approve each change. Nothing is ever deleted.</li>
-        <li>lane-guard 1.10.0 keeps every change command out of lanes.</li>
+        <li>Suggestions are now worked out in the background; the prompt hook only reads the saved result.</li>
+        <li>Lane reports and outage notices are no longer lost when a scan runs long.</li>
       </ul>
     </div>
 
     <h3 class="version-history-heading">Version history</h3>
     <div class="version-history">
+      <details class="version-item">
+        <summary><span class="release-version">v2.35.0</span><span class="release-date">December 21, 2026</span><span class="version-summary">Trello keeps working without its MCP: agentfleet trello reads and changes boards, lists and cards.</span></summary>
+        <ul class="release-list">
+          <li>Find boards, lists and cards, and read a whole card with its comments, checklists and activity in one call.</li>
+          <li>Create, update, move, comment, label, assign and archive cards, and create, rename or archive lists and boards, after you approve each change. Nothing is ever deleted.</li>
+          <li>lane-guard 1.10.0 keeps every change command out of lanes.</li>
+        </ul>
+      </details>
       <details class="version-item">
         <summary><span class="release-version">v2.34.0</span><span class="release-date">December 21, 2026</span><span class="version-summary">Research lanes can search the web again when your provider has no WebSearch.</span></summary>
         <ul class="release-list">

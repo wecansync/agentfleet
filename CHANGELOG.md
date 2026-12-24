@@ -3,6 +3,18 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.35.1] - 2026-12-24
+
+### Fixed
+
+- The prompt hook (`route-to-fleet.py`) scanned the whole project on every prompt to look for suggestions. In a large repository on a busy machine that passed its 5-second limit, and Claude Code then discarded everything the hook had to say, lane reports and outage notices included. The hook now only reads the saved result. A detached background process does the scan: when there is no result yet, every 6 hours, after an AgentFleet catalog update, or after something is installed or removed.
+- The scan no longer holds the suggestions lock, so sessions do not wait for each other, and recording a shown notice no longer scans again.
+- Matching project files against the catalog uses an index instead of testing every file against every pattern.
+
+### Changed
+
+- The suggestion notice can appear one prompt later than before, because the first scan runs in the background, and a newly added project file can take up to 6 hours to count. `/fleet-suggest` always scans at once. Very short prompts and system messages no longer carry the notice.
+
 ## [2.35.0] - 2026-12-21
 
 ### Added
