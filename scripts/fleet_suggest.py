@@ -3,16 +3,19 @@
 """Suggest skills, plugins, MCP servers, mods, and hooks for the current project.
 
 Scans project files, manifests, and opt-in usage counts to propose tailored
-capabilities. Never accesses the network, never spawns subprocesses, never reads
-.env values, and never installs anything automatically.
+capabilities. Never accesses the network, never reads .env values, and never
+installs anything automatically. The prompt hook only reads the saved result;
+the scan runs in a detached copy of this script (refresh_if_due).
 """
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
 from contextlib import contextmanager
 from collections import deque
 from datetime import datetime, timezone
 import fnmatch
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -224,14 +227,37 @@ def project_text(project: Path, name: str = "CLAUDE.md") -> str:
     return ""
 
 
-def _files_match(files: set[str], patterns: list) -> str | None:
-    for p in patterns:
-        if not isinstance(p, str):
-            continue
-        for f in files:
-            if fnmatch.fnmatch(f, p) or fnmatch.fnmatch(os.path.basename(f), p) or f.startswith(p.rstrip("/*")):
-                return f
-    return None
+@lru_cache(maxsize=None)
+def _pattern(pattern: str) -> re.Pattern:
+    return re.compile(fnmatch.translate(os.path.normcase(pattern)))
+
+
+class _FileIndex:
+    """Answers catalog file patterns without testing every file against each one.
+
+    A pattern matches a path, a file name, or anything under the folder it names."""
+
+    def __init__(self, files: set[str]) -> None:
+        self.files = sorted(files)
+        self.names: dict[str, str] = {}
+        for f in self.files:
+            self.names.setdefault(os.path.normcase(f), f)
+            self.names.setdefault(os.path.normcase(os.path.basename(f)), f)
+
+    def match(self, patterns: list) -> str | None:
+        return next((f for p in patterns if isinstance(p, str) and (f := self._first(p)) is not None), None)
+
+    def _first(self, pattern: str) -> str | None:
+        if any(c in pattern for c in "*?["):
+            matches = _pattern(pattern).match
+            found = next((f for name, f in self.names.items() if matches(name)), None)
+        else:
+            found = self.names.get(os.path.normcase(pattern))
+        if found is not None:
+            return found
+        prefix = pattern.rstrip("/*")
+        at = bisect_left(self.files, prefix)
+        return self.files[at] if at < len(self.files) and self.files[at].startswith(prefix) else None
 
 
 def scan(project: Path) -> dict:
@@ -756,6 +782,7 @@ def suggest(home: Path, project: Path) -> list[dict]:
 
     catalog = load_catalog()
     signals = scan(project)
+    files = _FileIndex(signals["files"])
     inv = inventory(home, project)
     usage = load_usage(home, project)
 
@@ -806,7 +833,7 @@ def suggest(home: Path, project: Path) -> list[dict]:
 
         # A tool is offered until the project already uses it.
         elif kind == "tool":
-            if _files_match(signals["files"], entry.get("skipIfFiles") or []):
+            if files.match(entry.get("skipIfFiles") or []):
                 continue
             # A tool that is a plugin is not offered once it is installed.
             plugin = entry.get("plugin")
@@ -900,16 +927,11 @@ def suggest(home: Path, project: Path) -> list[dict]:
         else:
             # 1. Explicit file patterns (depth <= 3)
             if not matched and "files" in match_spec:
-                patterns = match_spec["files"]
-                for p in patterns:
-                    for f in signals["files"]:
-                        if fnmatch.fnmatch(f, p) or fnmatch.fnmatch(os.path.basename(f), p) or f.startswith(p.rstrip("/*")):
-                            matched = True
-                            matched_signal = f"Found {f}"
-                            strength = 3
-                            break
-                    if matched:
-                        break
+                found = files.match(match_spec["files"])
+                if found is not None:
+                    matched = True
+                    matched_signal = f"Found {found}"
+                    strength = 3
 
             # 2. Explicit dependencies
             if not matched and "deps" in match_spec:
@@ -1074,6 +1096,9 @@ def suggest(home: Path, project: Path) -> list[dict]:
 
 STALE_LOCK_SECONDS = 30
 LOCK_MAX_SECONDS = 600
+REFRESH_SECONDS = 6 * 3600
+# Between two background scans, so prompts sent while one runs do not start more.
+REFRESH_RETRY_SECONDS = 120
 
 
 def _lock_owner(lock: Path) -> dict | None:
@@ -1167,46 +1192,20 @@ def _suggestions_lock(home: Path):
             lock.unlink(missing_ok=True)
 
 
-def _refresh_store(cwd: str, home: Path, **options) -> tuple[dict, list[dict]]:
-    with _suggestions_lock(home):
-        return _refresh_store_locked(cwd, home, **options)
-
-
-def _refresh_store_locked(cwd: str, home: Path, *, shown: bool = False,
-                   dismiss: list[str] | None = None, notified: bool = False) -> tuple[dict, list[dict]]:
-    """Refresh the band independently of notification delivery or catalog versions.
-
-    Keep canonical and lexical absolute aliases in sync, including previously
-    encountered aliases, so a session rooted at a symlink sees the same history.
-    """
+def _project_paths(cwd: str) -> tuple[Path, Path]:
     absolute = Path(os.path.abspath(os.path.expanduser(cwd)))
-    project = absolute.resolve()
-    catalog_ver = load_catalog().get("version", "unknown")
-    store = load_suggestions_store(home)
+    return absolute, absolute.resolve()
+
+
+def _project_entry(store: dict, absolute: Path, project: Path) -> dict:
+    projects = store.get("projects", {})
+    return projects.get(str(project), projects.get(str(absolute), {}))
+
+
+def _save_entry(home: Path, store: dict, entry: dict, absolute: Path, project: Path) -> None:
+    """Keep canonical and lexical absolute aliases in sync, including previously
+    encountered aliases, so a session rooted at a symlink sees the same history."""
     projects = store.setdefault("projects", {})
-    entry = projects.get(str(project), projects.get(str(absolute), {}))
-    entry.setdefault("seen", None)
-    entry.setdefault("notified", None)
-    entry.setdefault("shown", [])
-    entry.setdefault("dismissed", [])
-    if dismiss:
-        entry["dismissed"] = sorted(set(entry["dismissed"]) | set(dismiss))
-        # The scanner itself filters dismissed ids from the persisted store.
-        projects[str(project)] = entry
-        save_suggestions_store(home, store)
-    suggestions = suggest(home, project)
-    if shown:
-        entry["shown"] = sorted(set(entry["shown"]) | {s["id"] for s in suggestions})
-        entry["seen"] = catalog_ver
-    excluded = set(entry["shown"]) | set(entry["dismissed"])
-    new = [s for s in suggestions if s["id"] not in excluded]
-    ids = sorted(s["id"] for s in new)
-    entry.update(name=sanitize_text(project.name), catalog=catalog_ver,
-                 pending=len(new), new=[{k: s[k] for k in ("id", "title", "kind", "why")} for s in new[:3]],
-                 updated=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
-    if notified:
-        entry["notified"] = catalog_ver  # legacy field
-        entry["notifiedIds"] = ids
     aliases = {str(project), str(absolute)}
     for key in projects:
         if Path(key).resolve() == project:
@@ -1214,45 +1213,119 @@ def _refresh_store_locked(cwd: str, home: Path, *, shown: bool = False,
     for key in aliases:
         projects[key] = entry
     save_suggestions_store(home, store)
+
+
+def _installed_state(home: Path, project: Path) -> str:
+    """Changes when something is installed or removed, so that item drops out
+    without waiting for the next periodic scan."""
+    paths = (home / ".claude" / "plugins" / "installed_plugins.json", home / ".claude" / "skills",
+             project / ".claude" / "skills", project / ".claude" / "settings.json", project / ".mcp.json",
+             project / "CLAUDE.md")
+    stamps = []
+    for path in paths:
+        try:
+            stamps.append(str(path.stat().st_mtime_ns))
+        except OSError:
+            stamps.append("-")
+    return " ".join(stamps)
+
+
+def _refresh_store(cwd: str, home: Path, *, shown: bool = False,
+                   dismiss: list[str] | None = None) -> tuple[dict, list[dict]]:
+    """Scan the project and save the result. The scan can take seconds, so the
+    lock is held only to merge it into what other sessions saved meanwhile."""
+    absolute, project = _project_paths(cwd)
+    if dismiss:
+        with _suggestions_lock(home):
+            store = load_suggestions_store(home)
+            entry = _project_entry(store, absolute, project)
+            entry["dismissed"] = sorted(set(entry.get("dismissed", [])) | set(dismiss))
+            _save_entry(home, store, entry, absolute, project)
+    catalog_ver = load_catalog().get("version", "unknown")
+    installed = _installed_state(home, project)  # before the scan: a change during it causes another
+    suggestions = suggest(home, project)
+    with _suggestions_lock(home):
+        store = load_suggestions_store(home)
+        entry = _project_entry(store, absolute, project)
+        entry.setdefault("seen", None)
+        entry.setdefault("notified", None)
+        entry.setdefault("shown", [])
+        entry.setdefault("dismissed", [])
+        suggestions = [s for s in suggestions if s["id"] not in entry["dismissed"]]
+        if shown:
+            entry["shown"] = sorted(set(entry["shown"]) | {s["id"] for s in suggestions})
+            entry["seen"] = catalog_ver
+        new = [s for s in suggestions if s["id"] not in entry["shown"]]
+        entry.update(name=sanitize_text(project.name), catalog=catalog_ver, installed=installed,
+                     pending=len(new), pendingIds=sorted(s["id"] for s in new),
+                     new=[{k: s[k] for k in ("id", "title", "kind", "why")} for s in new[:3]],
+                     updated=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        _save_entry(home, store, entry, absolute, project)
     return entry, suggestions
 
 
-def _pending_notice(cwd: str, home: Path) -> tuple[str | None, int]:
+def _refresh_due(cwd: str, home: Path) -> bool:
+    absolute, project = _project_paths(cwd)
+    entry = _project_entry(load_suggestions_store(home), absolute, project)
     try:
-        entry, suggestions = _refresh_store(cwd, home)
-        excluded = set(entry["shown"]) | set(entry["dismissed"])
-        ids = sorted(s["id"] for s in suggestions if s["id"] not in excluded)
-        count = entry["pending"]
-        if not count or entry.get("notifiedIds") == ids:
-            return None, count
-        line = (
-            f"AgentFleet: {count} suggestion{'' if count == 1 else 's'} (skills, plugins, MCP servers, mods, hooks) "
-            f"{'matches' if count == 1 else 'match'} this project. Mention once, briefly, at the end of your reply that "
-            f"/fleet-suggest lists them; do not install anything."
-        )
-        return sanitize_text(line), count
-    except Exception:
-        return None, 0
+        updated = datetime.strptime(entry["updated"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return True
+    return ("pendingIds" not in entry or not 0 <= time.time() - updated < REFRESH_SECONDS
+            or entry.get("catalog") != load_catalog().get("version", "unknown")
+            or entry.get("installed") != _installed_state(home, project))
 
 
-def pending_notice(cwd: str, home: Path) -> str | None:
-    """Refresh the snapshot without recording notification delivery."""
-    return _pending_notice(cwd, home)[0]
-
-
-def mark_notified(cwd: str, home: Path, pending_count: int | None = None) -> None:
-    """Record delivery once per current set of unseen suggestion ids."""
+def refresh_if_due(cwd: str, home: Path) -> None:
+    """Start a detached scan when the saved result is missing or old. Never waits."""
     try:
-        _refresh_store(cwd, home, notified=True)
+        if not _refresh_due(cwd, home):
+            return
+        started = home / ".claude" / "agentfleet" / ".suggestions-refresh"
+        try:
+            if 0 <= time.time() - started.stat().st_mtime < REFRESH_RETRY_SECONDS:
+                return
+        except FileNotFoundError:
+            started.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        started.touch(mode=0o600)
+        import provider_usage
+        provider_usage.spawn_detached([sys.executable, "-B", str(Path(__file__).resolve()), "--refresh",
+                                       "--home", str(home), "--project", os.path.abspath(os.path.expanduser(cwd))])
     except Exception:
         pass
 
 
-def notice(cwd: str, home: Path) -> str | None:
-    line = pending_notice(cwd, home)
-    if line is not None:
-        mark_notified(cwd, home)
-    return line
+def pending_notice(cwd: str, home: Path) -> str | None:
+    """The notice for the saved result, without scanning or recording delivery."""
+    try:
+        entry = _project_entry(load_suggestions_store(home), *_project_paths(cwd))
+        ids = entry.get("pendingIds")
+        if not ids or entry.get("notifiedIds") == ids:
+            return None
+        count = len(ids)
+        return sanitize_text(
+            f"AgentFleet: {count} suggestion{'' if count == 1 else 's'} (skills, plugins, MCP servers, mods, hooks) "
+            f"{'matches' if count == 1 else 'match'} this project. Mention once, briefly, at the end of your reply that "
+            f"/fleet-suggest lists them; do not install anything."
+        )
+    except Exception:
+        return None
+
+
+def mark_notified(cwd: str, home: Path) -> None:
+    """Record delivery once per current set of unseen suggestion ids."""
+    try:
+        paths = _project_paths(cwd)
+        with _suggestions_lock(home):
+            store = load_suggestions_store(home)
+            entry = _project_entry(store, *paths)
+            if "pendingIds" not in entry:
+                return
+            entry["notified"] = entry.get("catalog")  # legacy field
+            entry["notifiedIds"] = entry["pendingIds"]
+            _save_entry(home, store, entry, *paths)
+    except Exception:
+        pass
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1266,12 +1339,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dismiss", nargs="+", metavar="ID", help="Dismiss suggestion IDs for this project")
     parser.add_argument("--seen", action="store_true", help="Mark suggestions as seen for this catalog version")
     parser.add_argument("--forget", action="store_true", help="Delete usage stats and suggestions.json")
+    parser.add_argument("--refresh", action="store_true", help=argparse.SUPPRESS)  # refresh_if_due's child
 
     args = parser.parse_args(argv)
 
     home = resolve_home(args.home)
     project_arg = args.project or os.getcwd()
     project = Path(project_arg).expanduser().resolve()
+
+    if args.refresh:
+        # Nothing to do for a home or project removed since the prompt.
+        if (home / ".claude").is_dir() and project.is_dir():
+            _refresh_store(project_arg, home)
+        return 0
 
     catalog = load_catalog()
     catalog_ver = catalog.get("version", "unknown")

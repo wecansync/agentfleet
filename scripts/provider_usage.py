@@ -869,10 +869,15 @@ def refresh(home: Path, session_id: str | None) -> int:
 
 def spawn_refresh(home: Path, session_id: str | None) -> None:
     """Start this module detached without copying credentials to the child."""
+    command = [sys.executable, str(Path(__file__).resolve()), "--refresh", "--home", str(Path(home))]
+    if isinstance(session_id, str) and _SESSION_ID.fullmatch(session_id):
+        command.extend(["--session", session_id])
+    spawn_detached(command)
+
+
+def spawn_detached(command: list[str]) -> None:
+    """Run a command that outlives this hook and never holds its output open."""
     try:
-        command = [sys.executable, str(Path(__file__).resolve()), "--refresh", "--home", str(Path(home))]
-        if isinstance(session_id, str) and _SESSION_ID.fullmatch(session_id):
-            command.extend(["--session", session_id])
         if os.name == "nt":
             detached_process = 0x00000008
             create_new_process_group = 0x00000200

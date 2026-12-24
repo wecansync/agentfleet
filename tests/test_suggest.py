@@ -562,6 +562,24 @@ services:
         self.assertIn("init-claude-md", ids)
         self.assertLess(ids.index("typescript-lsp"), ids.index("init-claude-md"))
 
+    def scan_and_notice(self, project: Path) -> str | None:
+        """What the background scan and then the next prompt do."""
+        fleet_suggest._refresh_store(str(project), self.home)
+        line = fleet_suggest.pending_notice(str(project), self.home)
+        if line is not None:
+            fleet_suggest.mark_notified(str(project), self.home)
+        return line
+
+    def wait_for_scan(self, project: Path) -> dict:
+        """The entry saved by the detached scan a prompt started."""
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            entry = fleet_suggest.load_suggestions_store(self.home).get("projects", {}).get(str(project.resolve()))
+            if entry and not (self.claude_dir / "agentfleet" / ".suggestions.lock").exists():
+                return entry
+            time.sleep(0.05)
+        self.fail("the background scan saved nothing")
+
     def test_notice_hook_once_per_catalog_version(self):
         proj = self.root / "notice_proj"
         proj.mkdir()
@@ -569,7 +587,7 @@ services:
         (proj / "composer.json").write_text(json.dumps({"require": {"laravel/framework": "^11.0"}}), encoding="utf-8")
 
         # First notice call emits text
-        msg1 = fleet_suggest.notice(str(proj), self.home)
+        msg1 = self.scan_and_notice(proj)
         self.assertIsNotNone(msg1)
         self.assertIn("AgentFleet:", msg1)
         self.assertIn("match this project", msg1)
@@ -586,7 +604,7 @@ services:
         self.assertTrue(p_rec["updated"])
 
         # Second notice call must return None (already notified)
-        msg2 = fleet_suggest.notice(str(proj), self.home)
+        msg2 = self.scan_and_notice(proj)
         self.assertIsNone(msg2)
 
     def test_stale_store_lock_is_recovered(self):
@@ -598,7 +616,7 @@ services:
         old = time.time() - fleet_suggest.STALE_LOCK_SECONDS - 5
         os.utime(lock, (old, old))
         # A lock left by a killed process must not block every later prompt.
-        self.assertIsNotNone(fleet_suggest.notice(str(proj), self.home))
+        self.assertIsNotNone(self.scan_and_notice(proj))
         self.assertFalse(lock.exists())
 
     def _old_lock(self, content: str) -> Path:
@@ -769,7 +787,7 @@ services:
         (proj / "package.json").write_text(json.dumps({"dependencies": {"react": "18.0"}}), encoding="utf-8")
 
         start = time.perf_counter()
-        res = fleet_suggest.notice(str(proj), self.home)
+        res = self.scan_and_notice(proj)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
 
         self.assertIsNotNone(res)
@@ -825,7 +843,7 @@ services:
         self.assertIn("create-skill-test", ids)
 
         # notice via symlink_proj must record under real_resolved in suggestions.json
-        line = fleet_suggest.notice(str(symlink_proj), self.home)
+        line = self.scan_and_notice(symlink_proj)
         self.assertIsNotNone(line)
         store_file = self.home / ".claude" / "agentfleet" / "suggestions.json"
         store = json.loads(store_file.read_text(encoding="utf-8"))
@@ -839,6 +857,17 @@ services:
         (proj / "composer.json").write_text(json.dumps({"require": {"laravel/framework": "^11.0"}}), encoding="utf-8")
 
         store_file = self.home / ".claude" / "agentfleet" / "suggestions.json"
+
+        # Without a saved scan there is no notice, and a scan is due.
+        self.assertIsNone(fleet_suggest.pending_notice(str(proj), self.home))
+        self.assertTrue(fleet_suggest._refresh_due(str(proj), self.home))
+        fleet_suggest._refresh_store(str(proj), self.home)
+        self.assertFalse(fleet_suggest._refresh_due(str(proj), self.home))
+
+        # From here on a prompt only reads the saved result: a scan would fail.
+        scan = patch.object(fleet_suggest, "suggest", side_effect=AssertionError("scanned during a prompt"))
+        scan.start()
+        self.addCleanup(scan.stop)
 
         # 1. pending_notice returns message but does NOT record notified
         line1 = fleet_suggest.pending_notice(str(proj), self.home)
@@ -862,14 +891,22 @@ services:
         p_rec = store["projects"][str(proj.resolve())]
         self.assertEqual(p_rec["notified"], fleet_suggest.load_catalog()["version"])
 
-        # 4. subsequent pending_notice and notice both return None
+        # 4. subsequent pending_notice returns None
         self.assertIsNone(fleet_suggest.pending_notice(str(proj), self.home))
-        self.assertIsNone(fleet_suggest.notice(str(proj), self.home))
+
+        # 5. a scan is due again once something is installed, or the result is old
+        self.installed_plugins_file.write_text(json.dumps({"version": 2, "plugins": {}}))
+        os.utime(self.installed_plugins_file, (1, 1))
+        self.assertTrue(fleet_suggest._refresh_due(str(proj), self.home))
+        with patch.object(fleet_suggest, "_installed_state", return_value=p_rec["installed"]):
+            self.assertFalse(fleet_suggest._refresh_due(str(proj), self.home))
+            with patch.object(fleet_suggest, "REFRESH_SECONDS", 0):
+                self.assertTrue(fleet_suggest._refresh_due(str(proj), self.home))
 
     def test_listing_json_marks_shown_and_clears_band(self):
         proj = self.root / "listed"
         proj.mkdir()
-        self.assertIsNotNone(fleet_suggest.notice(str(proj), self.home))
+        self.assertIsNotNone(self.scan_and_notice(proj))
         with io.StringIO() as buf, contextlib.redirect_stdout(buf):
             fleet_suggest.main(["--home", str(self.home), "--project", str(proj), "--json"])
             ids = {s["id"] for s in json.loads(buf.getvalue())["suggestions"]}
@@ -878,14 +915,14 @@ services:
         self.assertEqual(entry["pending"], 0)
         self.assertEqual(entry["new"], [])
         self.assertEqual(entry["seen"], fleet_suggest.load_catalog()["version"])
-        self.assertIsNone(fleet_suggest.notice(str(proj), self.home))
+        self.assertIsNone(self.scan_and_notice(proj))
 
     def test_notice_recomputes_new_pending_and_installed_items(self):
         proj = self.root / "rescanned"
         proj.mkdir()
-        fleet_suggest.notice(str(proj), self.home)
+        self.scan_and_notice(proj)
         (proj / "tsconfig.json").write_text("{}")
-        self.assertIsNotNone(fleet_suggest.notice(str(proj), self.home))
+        self.assertIsNotNone(self.scan_and_notice(proj))
         entry = fleet_suggest.load_suggestions_store(self.home)["projects"][str(proj)]
         self.assertEqual(entry["pending"], len(fleet_suggest.suggest(self.home, proj)))
         self.assertLessEqual(len(entry["new"]), 3)
@@ -893,7 +930,7 @@ services:
         before = entry["pending"]
         self.installed_plugins_file.write_text(json.dumps({"version": 2, "plugins": {
             "typescript-lsp@claude-plugins-official": [{"scope": "user"}]}}))
-        fleet_suggest.notice(str(proj), self.home)
+        self.scan_and_notice(proj)
         entry = fleet_suggest.load_suggestions_store(self.home)["projects"][str(proj)]
         self.assertEqual(entry["pending"], before - 1)
         self.assertNotIn("typescript-lsp", {s["id"] for s in entry["new"]})
@@ -915,12 +952,12 @@ services:
             self.assertEqual(result.returncode, 0, result.stderr)
             return result.stdout
         self.assertNotIn("AgentFleet:", route())
-        entry = fleet_suggest.load_suggestions_store(self.home)["projects"][str(proj)]
-        self.assertGreater(entry["pending"], 0)
+        self.assertGreater(self.wait_for_scan(proj)["pending"], 0)
         settings.write_text(json.dumps({"enabledPlugins": {"fleet-status@agentfleet": False}}))
         self.assertIn("AgentFleet:", route())
         self.assertNotIn("AgentFleet:", route())
         (proj / "tsconfig.json").write_text("{}")
+        fleet_suggest._refresh_store(str(proj), self.home)
         self.assertIn("AgentFleet:", route())
         self.assertNotIn("AgentFleet:", route())
 
@@ -937,6 +974,7 @@ services:
                                 input=json.dumps({"cwd": str(sub), "prompt": "implement a new API endpoint for users"}),
                                 text=True, capture_output=True, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.wait_for_scan(proj)
         projects = fleet_suggest.load_suggestions_store(self.home)["projects"]
         self.assertIn(str(proj.resolve()), projects)
         self.assertNotIn(str(sub.resolve()), projects)
