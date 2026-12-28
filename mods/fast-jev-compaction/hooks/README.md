@@ -59,10 +59,26 @@ Additional advanced options are supported via code defaults in `resolveHookConfi
 | `truncateHeadChars` | `300` | Truncated result head |
 | `model` | `jev-latest` | Model name |
 
+## What always survives
+
+Jev scores nearly every old tool call as droppable, so AgentFleet protects what
+would go with those calls:
+
+- **Messages sent while Claude was working.** Claude Code stores them beside a
+  tool result, not as messages. Each one whose result is dropped is put back word
+  for word as a user message, in its place. Images pasted into such a message are
+  not restored.
+- **Answers to Claude's questions** (`AskUserQuestion`), and what you wrote when you
+  rejected a tool call, are never dropped.
+- **A work log** replaces the dropped calls: files changed, commits, pushes, test
+  results and lane outcomes, oldest first. There is one log, kept within about
+  1,500 tokens; later compactions extend it and leave out the oldest entries.
+
 ## Data Egress Notice
 
 At each compaction, fast-jev-compaction sends conversation text, message history,
-and tool inputs (with tool results abridged into short notes) to TypeSafe
+tool inputs and the work log (with tool results abridged into short notes; the
+log holds one line of a commit's, test's or lane's result, with key-shaped values redacted) to TypeSafe
 (`https://api.typesafe.ai`) using your TypeSafe API key. This is a paid third-party
 service.
 

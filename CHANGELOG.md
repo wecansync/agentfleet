@@ -3,6 +3,18 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.36.0] - 2026-12-28
+
+### Fixed
+
+- `fast-jev-compaction` lost messages you sent while Claude was working. Claude Code stores them beside a tool result, so they went when JEV dropped that result. They are now put back word for word, in their place. Images pasted into such a message are not restored.
+- `fast-jev-compaction` never saved its lifetime statistics when it ran from Claude Code's plugin cache.
+
+### Added
+
+- `fast-jev-compaction` 0.3.0-agentfleet.4 always keeps your answers to Claude's questions and what you wrote when rejecting a tool call, and replaces dropped tool calls with one work log: files changed, commits, pushes, test results and lane outcomes, within about 1,500 tokens however often the conversation is compacted. The log is part of the conversation text that later compactions send to TypeSafe; key-shaped values are redacted.
+- Policy: use a shared function when cases differ only in data, and generate code only when callers need separate files or types.
+
 ## [2.35.1] - 2026-12-24
 
 ### Fixed

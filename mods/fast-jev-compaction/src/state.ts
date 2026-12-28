@@ -37,6 +37,17 @@ export function estimateTokens(text: string): number {
   return Math.ceil(tokens);
 }
 
+/** AgentFleet: first line of the work log `context.ts` puts in a compacted transcript. */
+export const LOG_HEADER = '[Work log written by compaction, not by the user. Oldest first. Full outputs were removed: re-run or re-read when needed.]';
+
+/** The log itself, and not a message that quotes it. */
+export function isWorkLog(message: Message): boolean {
+  const [first, ...lines] = message.text.split('\n');
+  return message.role === 'user' && first === LOG_HEADER && lines.every((line) => /^(?:- |\(\d+ older entries)/.test(line));
+}
+
+const REJECTED_WITH_REASON = 'To tell you how to proceed, the user said:';
+
 export function truncate(text: string, limit: number): string {
   return text.length <= limit ? text : `${text.slice(0, Math.max(0, limit - 1))}…`;
 }
@@ -84,6 +95,9 @@ export function collectToolCalls(
         resultChars: found.result.text.length,
         isError: found.result.isError ?? false,
         pinned:
+          // AgentFleet: the user's own words are never up for deletion.
+          tool.tool === 'AskUserQuestion' ||
+          (found.result.isError === true && found.result.text.includes(REJECTED_WITH_REASON)) ||
           isPinned(callIndex, messages.length, preserveRecentMessages) ||
           isPinned(found.index, messages.length, preserveRecentMessages),
       });
@@ -177,6 +191,7 @@ export function goalFromMessages(messages: readonly Message[]): string {
       (message) =>
         message.role === 'user' &&
         message.text.trim().length > 0 &&
+        !isWorkLog(message) &&
         (message.toolResults ?? []).length === 0,
     )
     .slice(-3)

@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.35.1** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.36.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -1234,9 +1234,12 @@ your user permissions and are not sandboxed.
 
 ### Optional mods
 
-- **fast-jev-compaction** (v0.3.0-agentfleet.3), by tamaratran (MIT), replaces Claude Code's
+- **fast-jev-compaction** (v0.3.0-agentfleet.4), by tamaratran (MIT), replaces Claude Code's
   compaction summary with TypeSafe's Jev model decisions: obsolete tool calls
   and results are dropped or truncated while retained turns remain verbatim.
+  Messages you sent while Claude was working and your answers to its questions are
+  always kept, and one short work log (files changed, commits, test results, lane
+  outcomes; about 1,500 tokens at most) stands in for the dropped calls.
   It answers only compactions initiated by Claude Code in the main conversation
   (subagents and precomputes pass through). It requires a TypeSafe API key
   configured via `/plugin` or `TYPESAFE_API_KEY` in the shell or settings `env`.
@@ -1244,7 +1247,7 @@ your user permissions and are not sandboxed.
   If no key is configured, it logs a single notice per session and falls back to
   Claude Code's built-in summary. Manage with `agentfleet jev on|off|status` or
   `claude plugin install fast-jev-compaction@agentfleet`. At compaction time,
-  main conversation text and tool inputs are sent to `api.typesafe.ai`.
+  main conversation text (work log included) and tool inputs are sent to `api.typesafe.ai`.
   A band above the prompt shows before/after token estimates, percentage reduction,
   messages kept word-for-word, and elapsed time, or why it fell back to Claude's
   summary. It clears on your next message or with Hide. `/jev` shows key

@@ -43,7 +43,7 @@ export interface ToolCall {
   resultIndex: number;
   resultChars: number;
   isError: boolean;
-  /** In the first or the newest preserved messages; never a candidate. */
+  /** In the first or newest preserved messages, or holding the user's own words; never a candidate. */
   pinned: boolean;
 }
 

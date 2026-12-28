@@ -5,11 +5,16 @@ by tamaratran, at commit `e3f262a7f4d42bd8dd32ced30d26176f7cb545b0`. It is licen
 `LICENSE` in this folder. Only the files the plugin runs are included: the
 demo, examples, tests, npm packaging, and bundled type declarations are left out.
 
-Changes from upstream (AgentFleet patch level 0.3.0-agentfleet.2):
+Changes from upstream (AgentFleet patch level 0.3.0-agentfleet.4):
 
 - `hooks/fast-jev.ts`: removed the `turn.complete` trigger and `compactAtPercent`
   option entirely. JEV now only answers compactions Claude Code runs itself:
   automatic at the AgentFleet window, `/compact`, or plugin-triggered.
+
+- `src/context.ts` (new), used by `src/compact.ts` and `hooks/fast-jev.tsx`: puts back
+  messages sent while Claude was working, and replaces dropped calls with a capped
+  work log. `src/state.ts` pins `AskUserQuestion` calls. `src/stats.ts` also finds
+  the Claude folder when the mod runs from the plugin cache.
 
 - `hooks/fast-jev.ts`: main conversation only. In `session.compact`, subagents
   (`event.agentId`) and precompute triggers (`event.trigger === 'precompute'`) pass

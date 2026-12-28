@@ -1,3 +1,5 @@
+import { withLog } from './context.js';
+import type { MidTurn } from './context.js';
 import { noulAnswer } from './request.js';
 import { collectToolCalls, estimateTokens, fitState } from './state.js';
 import type {
@@ -258,6 +260,7 @@ export async function compact(
   messages: readonly Message[],
   asker: JevAsker,
   options: CompactOptions = {},
+  reports: MidTurn['reports'] = [],
 ): Promise<CompactResult> {
   const started = Date.now();
   const resolved = resolveOptions(options);
@@ -281,11 +284,13 @@ export async function compact(
   const decisions = calls.map((call) =>
     decideCall(call, answers.get(call.id) ?? { keepCall: 1, keepResult: 1 }, resolved),
   );
-  const kept = applyDecisions(
+  const kept = withLog(
     messages,
+    applyDecisions(messages, decisions, calls, resolved.truncateHeadChars),
     decisions,
     calls,
-    resolved.truncateHeadChars,
+    reports,
+    resolved.preserveRecentMessages,
   );
   return {
     messages: kept,
