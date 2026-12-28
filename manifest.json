@@ -1,6 +1,6 @@
 {
   "format": "claude-agents-config.bundle.v1",
-  "version": "2.35.1",
+  "version": "2.36.0",
   "files": [
     {
       "path": ".agentfleet-ci",
@@ -19,7 +19,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "4546d5e4ce0ee5c508fea43ede393bb86049a8169dfe930bad372e7d5512b0e3",
+      "sha256": "9fe5dcb023b48a7013ea8dbfb08151f73eb3355e537b920380d2f9ef28e8cfff",
       "mode": "0o644"
     },
     {
@@ -39,12 +39,12 @@
     },
     {
       "path": "README.md",
-      "sha256": "62af106b4529b725634d9e3b662d1484e2666480f779507bd78190b2958522a9",
+      "sha256": "c3e9ec77ba366595e3ffd32b11c6285ee0b3ee5a864a1f6091190ba0e47087a7",
       "mode": "0o644"
     },
     {
       "path": "VERSION",
-      "sha256": "f046a1ebe4a6d41f69ebfe520a9153e727d72be3335f7694847b194093cdfa95",
+      "sha256": "dc1403849dfa520ddabefc496f18b6fba3167875528dc5003acd74a999c391e0",
       "mode": "0o644"
     },
     {
@@ -169,7 +169,7 @@
     },
     {
       "path": "config/agentfleet.md",
-      "sha256": "16be9bff61d932d02df4255ae0855b8dac556128816f958dd5d4291f6cdc19ee",
+      "sha256": "018863394f592d75866c51dad4ba66b298d4ab9aac3e478d69edf89c59321f89",
       "mode": "0o644"
     },
     {
@@ -249,7 +249,7 @@
     },
     {
       "path": "mods/fast-jev-compaction/.claude-plugin/plugin.json",
-      "sha256": "df528190e5627f8b1d0a7b690acb1519a3587fabe56c5fc718be894633c607b6",
+      "sha256": "4e011f4f0f216123cd0ea488cf8133e7fcdbb598124d5167715fdbc29b6287a3",
       "mode": "0o644"
     },
     {
@@ -264,17 +264,17 @@
     },
     {
       "path": "mods/fast-jev-compaction/UPSTREAM.md",
-      "sha256": "a4b4af15e99d6231c2e0f8ef58306934dde5346b2d8ec60f7d2f689311e0705c",
+      "sha256": "85d1a73855a71f767d1c6ece19a89f06c85579d56721461a51e03d968e77ab3c",
       "mode": "0o644"
     },
     {
       "path": "mods/fast-jev-compaction/hooks/README.md",
-      "sha256": "725e69c18ce1b8d5a294fc61ce67936d15f7148dc389534c079e92000e61d4f0",
+      "sha256": "51f3542449b1f6ef357f8f9ad1a3b8705f20ca9689ffb92877d75ed8768ced51",
       "mode": "0o644"
     },
     {
       "path": "mods/fast-jev-compaction/hooks/fast-jev.tsx",
-      "sha256": "3d86e428b6c391509b476abdda9016e39a97db9a6cbd7ec386ef393bdb5702b2",
+      "sha256": "3c7bc50acfca35472ec408bcfba3dd9e4af348810f93f9f9165b7acd4c9b37f7",
       "mode": "0o644"
     },
     {
@@ -289,7 +289,12 @@
     },
     {
       "path": "mods/fast-jev-compaction/src/compact.ts",
-      "sha256": "6dcfe27bc00c1ba9065135a61a128bde0da41b9d300dbfd286de3cd6ce8b745b",
+      "sha256": "00e1a7aab6d82e178a30487f9d24df74c738fef45e4e0e6de484c2693aabe9f9",
+      "mode": "0o644"
+    },
+    {
+      "path": "mods/fast-jev-compaction/src/context.ts",
+      "sha256": "67d0aacecf8f8058ad60a7738c22e9a797fc981ee571b455aa27d7d3abe82d13",
       "mode": "0o644"
     },
     {
@@ -309,22 +314,22 @@
     },
     {
       "path": "mods/fast-jev-compaction/src/state.ts",
-      "sha256": "585a9e571340a56d604ea7b90a395f286e575fe24b8394600c38064d972c03dc",
+      "sha256": "fef51c3e5c74415be991fa65dfa39a213cd6d1935e4abc93c9eff4bcbd9913ec",
       "mode": "0o644"
     },
     {
       "path": "mods/fast-jev-compaction/src/stats.ts",
-      "sha256": "74f50f4d72e95a631c366bc3cdf0de34e8e883d558a60c307c7dd3b945f32c0f",
+      "sha256": "3ff7db3fad1ba8c39395d7b39fdcca59d0a90d3b5db3f602155b1895b8217755",
       "mode": "0o644"
     },
     {
       "path": "mods/fast-jev-compaction/src/types.ts",
-      "sha256": "dbb401b0f9b09af3a8ec4bb331f2c7141dfa70dc38c3dbfd501183d44930973f",
+      "sha256": "f002468fce739b8b4827ac2ab6ac8c817764422e125423252bef674547f7e21c",
       "mode": "0o644"
     },
     {
       "path": "mods/fast-jev-compaction/tests/hook.test.ts",
-      "sha256": "c21044f26c114be6c0df0218159474b26b8a995c91a54dd3d8b80094487d8f74",
+      "sha256": "40b141e3ca05a9bbab262ea73d8c5b586805ac81d3067ff04a90d42e318b7e49",
       "mode": "0o644"
     },
     {
@@ -824,7 +829,7 @@
     },
     {
       "path": "tests/test_work_style.py",
-      "sha256": "2e686d0de4967ec5069fc80a5c099b3fee43b640923f1e55c14936b631f85cc3",
+      "sha256": "c31084f60923b4b0226a3482468f6887a765b8dbd906a78d6617e694460d6f4f",
       "mode": "0o644"
     },
     {

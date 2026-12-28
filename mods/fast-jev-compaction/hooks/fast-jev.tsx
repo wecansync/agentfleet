@@ -14,6 +14,8 @@ import type {
 } from 'claude-code';
 
 import { compact, reductionRatio, resolveOptions } from '../src/compact.js';
+import { midTurn, withPrompts } from '../src/context.js';
+import type { ApiMessage, MidTurn } from '../src/context.js';
 import { buildJevRequest, DEFAULT_MODEL, parseJevResponse } from '../src/request.js';
 import type {
   CompactOptions,
@@ -168,10 +170,33 @@ export async function compactSession(
   messages: readonly SessionMessage[],
   config: HookConfig,
   fetchFn: HookFetch,
+  arrived: MidTurn = { prompts: [], reports: [] },
 ): Promise<SessionCompaction> {
   if (!config.apiKey) throw new Error('TYPESAFE_API_KEY is not configured');
-  const result = await compact(messages, jevAsker(fetchFn, config.apiKey, config.model), config);
-  return { result, messages: toSessionMessages(messages, result.messages) };
+  const input = withPrompts(messages, arrived.prompts);
+  // Restored prompts do not use up places among the newest messages.
+  let recent = config.preserveRecentMessages ?? resolveOptions().preserveRecentMessages;
+  for (let left = recent, i = input.messages.length - 1; left > 0 && i >= 0; i -= 1) {
+    if (input.hosts.has(input.messages[i]!)) recent += 1;
+    else left -= 1;
+  }
+  const result = await compact(input.messages, jevAsker(fetchFn, config.apiKey, config.model), { ...config, preserveRecentMessages: recent }, arrived.reports);
+  // A result kept as it was still carries its prompt: adding it would repeat it.
+  const whole = new Set(result.messages);
+  const kept = result.messages.filter((message) => {
+    const host = input.hosts.get(message);
+    return !host || !whole.has(host);
+  });
+  const repeated = result.messages.filter((message) => !kept.includes(message));
+  const chars = repeated.reduce((sum, message) => sum + message.text.length, 0);
+  const stats = {
+    ...result.stats,
+    messagesBefore: messages.length,
+    messagesAfter: kept.length,
+    charsBefore: result.stats.charsBefore - chars,
+    charsAfter: result.stats.charsAfter - chars,
+  };
+  return { result: { ...result, messages: kept, stats }, messages: toSessionMessages(messages, kept) };
 }
 
 function percent(ratio: number): string {
@@ -289,6 +314,11 @@ async function contextTokens($: CoreEngineInterface): Promise<number | null> {
   } catch { return null; }
 }
 
+/** Throws when the prompts cannot be read: Claude's own summary is safer than losing them. */
+async function arrivedMidTurn($: CoreEngineInterface, typed: readonly string[]): Promise<MidTurn> {
+  return midTurn(await $.session.messages({ as: 'api' }) as ApiMessage[], typed);
+}
+
 async function showBand($: CoreEngineInterface, text: string | null): Promise<void> {
   await update($, band, () => ({ text }));
 }
@@ -300,9 +330,12 @@ export const register: Register = (on: On, options: PluginOptions) => {
   let lifetime = emptyStats();
   let loaded = false;
   let writes = Promise.resolve();
+  // Prompts sent into a running turn since the last compaction.
+  let typed: string[] = [];
 
   on('session.start', async ($, e, next) => {
     noKeyWarned = false;
+    typed = [];
     session = emptyStats();
     loaded = false;
     await showBand($, null);
@@ -311,7 +344,9 @@ export const register: Register = (on: On, options: PluginOptions) => {
   });
   on('prompt.submit', async ($, e, next) => {
     await showBand($, null);
-    return next(e);
+    const entered = await next(e);
+    if (e.turnId && ['composer', 'bridge', 'sdk'].includes(e.origin.kind) && entered.text?.trim()) typed.push(entered.text.trim());
+    return entered;
   });
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const other = await next(e);
@@ -364,7 +399,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
       const { result, messages } = await compactSession(event.messages, config, async (url, init) => {
         const response = await $.http.fetch(url, init);
         return { status: response.status, ok: response.ok, text: response.text };
-      });
+      }, await arrivedMidTurn($, typed));
       for (const line of decisionLogLines(result)) $.ui.log(safeLog(line, apiKey));
       if (reductionRatio(result) < config.minReductionRatio) {
         notify(
@@ -394,6 +429,7 @@ export const register: Register = (on: On, options: PluginOptions) => {
       // Do not retain service error text: it can contain echoed conversation content.
       reason = 'JEV request or compaction failed';
     }
+    typed = [];
     const finished = await $.clock.now();
     const ms = Math.max(0, finished - started);
     const entry: Entry = {

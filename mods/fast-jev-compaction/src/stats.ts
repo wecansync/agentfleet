@@ -19,7 +19,8 @@ export function addEntry(stats: Stats, entry: Entry): Stats {
   }, recent: [entry, ...stats.recent].slice(0, 20) };
 }
 export function claudeDirectory(root: string): string | null {
-  const match = /^(.*)\/agentfleet\/mods\/fast-jev-compaction$/.exec(root.replace(/\\/g, '/').replace(/\/+$/, ''));
+  // Loaded in place, or from Claude Code's versioned plugin cache.
+  const match = /^(.*)\/(?:agentfleet\/mods\/fast-jev-compaction|plugins\/cache\/agentfleet\/fast-jev-compaction\/[^/]+)$/.exec(root.replace(/\\/g, '/').replace(/\/+$/, ''));
   const dir = match?.[1];
   return dir && dir !== '/' && !/^[A-Za-z]:$/.test(dir) ? dir : null;
 }

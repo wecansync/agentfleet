@@ -219,6 +219,7 @@ class WorkStyleTests(unittest.TestCase):
                     # The smallest-change rules render whatever the toggles say.
                     self.assertIn("## Make the smallest complete change", off)
                     self.assertIn("**Script repeated work:**", off)
+                    self.assertIn("**Shared function or generator:** when cases differ only in data", off)
                     self.assertIn("**Code Mode:** when Claude Code's `REPL` tool is available", off)
                     self.assertIn("Keep pushes, merges, deploys and deletions out of programs", off)
                     self.assertIn("**Local CI:** in a GitHub repository, after you push a branch for a pull request, run `agentfleet ci`", off)
