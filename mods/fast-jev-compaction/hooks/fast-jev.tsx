@@ -14,7 +14,7 @@ import type {
 } from 'claude-code';
 
 import { compact, reductionRatio, resolveOptions } from '../src/compact.js';
-import { midTurn, withPrompts } from '../src/context.js';
+import { assertKept, midTurn, withPrompts } from '../src/context.js';
 import type { ApiMessage, MidTurn } from '../src/context.js';
 import { buildJevRequest, DEFAULT_MODEL, parseJevResponse } from '../src/request.js';
 import type {
@@ -188,6 +188,7 @@ export async function compactSession(
     return !host || !whole.has(host);
   });
   const repeated = result.messages.filter((message) => !kept.includes(message));
+  assertKept(arrived.delivered ?? [], kept, repeated);
   const chars = repeated.reduce((sum, message) => sum + message.text.length, 0);
   const stats = {
     ...result.stats,
@@ -315,8 +316,8 @@ async function contextTokens($: CoreEngineInterface): Promise<number | null> {
 }
 
 /** Throws when the prompts cannot be read: Claude's own summary is safer than losing them. */
-async function arrivedMidTurn($: CoreEngineInterface, typed: readonly string[]): Promise<MidTurn> {
-  return midTurn(await $.session.messages({ as: 'api' }) as ApiMessage[], typed);
+async function arrivedMidTurn($: CoreEngineInterface, typed: readonly string[], messages: readonly SessionMessage[]): Promise<MidTurn> {
+  return midTurn(await $.session.messages({ as: 'api' }) as ApiMessage[], typed, messages);
 }
 
 async function showBand($: CoreEngineInterface, text: string | null): Promise<void> {
@@ -396,10 +397,14 @@ export const register: Register = (on: On, options: PluginOptions) => {
         // The first notice was logged above; only its band is shown once.
       } else {
       const config = { ...configured, apiKey };
+      const sent = [...typed];
+      const arrived = await arrivedMidTurn($, sent, event.messages);
+      // Those still queued, or sent meanwhile, reach Claude after this compaction.
+      typed = [...sent.filter(prompt => !arrived.delivered?.includes(prompt)), ...typed.slice(sent.length)];
       const { result, messages } = await compactSession(event.messages, config, async (url, init) => {
         const response = await $.http.fetch(url, init);
         return { status: response.status, ok: response.ok, text: response.text };
-      }, await arrivedMidTurn($, typed));
+      }, arrived);
       for (const line of decisionLogLines(result)) $.ui.log(safeLog(line, apiKey));
       if (reductionRatio(result) < config.minReductionRatio) {
         notify(
@@ -429,7 +434,6 @@ export const register: Register = (on: On, options: PluginOptions) => {
       // Do not retain service error text: it can contain echoed conversation content.
       reason = 'JEV request or compaction failed';
     }
-    typed = [];
     const finished = await $.clock.now();
     const ms = Math.max(0, finished - started);
     const entry: Entry = {

@@ -3,6 +3,18 @@
 All notable changes to AgentFleet are documented here. Dates are UTC. This
 file follows the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.36.1] - 2026-12-30
+
+### Fixed
+
+- `fast-jev-compaction` 0.3.0-agentfleet.5: 2.36.0 still lost most messages you sent while Claude was working. When such a message is the only note at a tool result, Claude Code folds it into the text of that result, where the mod did not look. They are now found there, beside a result with or without the `<system-reminder>` tag, and in system messages. Tool output that imitates such a message is still never taken for yours.
+- Lane outcomes that Claude Code passes on in those places now reach the work log.
+- A message sent while a compaction runs, or still queued then, is remembered for the next compaction.
+
+### Added
+
+- A check that does not depend on Claude Code's wording: if a message of 12 characters or more that Claude received while working is missing after JEV's compaction, Claude Code's own summary runs instead.
+
 ## [2.36.0] - 2026-12-28
 
 ### Fixed
