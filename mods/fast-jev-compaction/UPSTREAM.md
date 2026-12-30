@@ -5,7 +5,7 @@ by tamaratran, at commit `e3f262a7f4d42bd8dd32ced30d26176f7cb545b0`. It is licen
 `LICENSE` in this folder. Only the files the plugin runs are included: the
 demo, examples, tests, npm packaging, and bundled type declarations are left out.
 
-Changes from upstream (AgentFleet patch level 0.3.0-agentfleet.4):
+Changes from upstream (AgentFleet patch level 0.3.0-agentfleet.5):
 
 - `hooks/fast-jev.ts`: removed the `turn.complete` trigger and `compactAtPercent`
   option entirely. JEV now only answers compactions Claude Code runs itself:

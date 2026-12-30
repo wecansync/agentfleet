@@ -16,7 +16,7 @@ By default Claude works on your task directly, uses a lane only for large
 work, and agrees on the approach with you before large, unclear or risky
 tasks. See [Work style](#work-style).
 
-Version: **2.36.0** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Version: **2.36.1** — MIT license. See [LICENSE](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 > AgentFleet is an independent project by WeCanSync. It is not affiliated with
 > or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.
@@ -1234,7 +1234,7 @@ your user permissions and are not sandboxed.
 
 ### Optional mods
 
-- **fast-jev-compaction** (v0.3.0-agentfleet.4), by tamaratran (MIT), replaces Claude Code's
+- **fast-jev-compaction** (v0.3.0-agentfleet.5), by tamaratran (MIT), replaces Claude Code's
   compaction summary with TypeSafe's Jev model decisions: obsolete tool calls
   and results are dropped or truncated while retained turns remain verbatim.
   Messages you sent while Claude was working and your answers to its questions are

@@ -66,7 +66,8 @@ would go with those calls:
 
 - **Messages sent while Claude was working.** Claude Code stores them beside a
   tool result, not as messages. Each one whose result is dropped is put back word
-  for word as a user message, in its place. Images pasted into such a message are
+  for word as a user message, in its place. If one Claude received cannot be put
+  back, Claude Code's own summary runs instead of Jev's compaction. Images pasted into such a message are
   not restored.
 - **Answers to Claude's questions** (`AskUserQuestion`), and what you wrote when you
   rejected a tool call, are never dropped.

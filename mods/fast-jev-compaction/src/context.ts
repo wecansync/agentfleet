@@ -7,12 +7,15 @@ import type { CallDecision, Message, ToolCall } from './types.js';
 export type ApiMessage = { role: string; content: readonly { type: string; [field: string]: unknown }[] };
 /** Text the engine attached beside a tool result, and that result's id. */
 type Attached = { after: string; text: string };
-export type MidTurn = { prompts: Attached[]; reports: Attached[] };
+/** `delivered`: the typed prompts Claude has already received, so a compaction must keep them. */
+export type MidTurn = { prompts: Attached[]; reports: Attached[]; delivered?: string[] };
 
-const REMINDER = '<system-reminder>';
 // In two parts: the bundle's secret scan reads the whole tag as a key.
 const LANE_REPORT = '<task' + '-notification>';
-const SENT = /^<system-reminder>\s*The user sent a new message while you were working:\n/;
+const ANNOUNCED = 'The user sent a new message while you were working:';
+// Claude Code writes this with and without the tag.
+const SENT = new RegExp(`^(?:<system-reminder>\\s*)?${ANNOUNCED}\n`);
+const REMINDERS = /<system-reminder>[^]*?<\/system-reminder>(?=\s*(?:<system-reminder>|$))/g;
 const EXPLANATION = '\n\nThis is how Claude Code surfaces ';
 
 /** The prompt inside the engine's reminder, without the engine's words around it. */
@@ -22,44 +25,90 @@ function sentText(body: string): string {
   return (end < 0 ? text : text.slice(0, end)).trim();
 }
 
+const has = (texts: readonly string[], prompt: string): boolean => texts.some((text) => text.includes(prompt));
+const userTexts = (messages: readonly Message[]): string[] =>
+  messages.filter((message) => message.role === 'user').map((message) => message.text);
+
+/** All text of a tool result in the API view. */
+function resultText(content: unknown): string {
+  if (typeof content === 'string') return content;
+  return (Array.isArray(content) ? content : []).map((part) => (typeof part?.text === 'string' ? part.text : '')).join('\n');
+}
+
 /**
- * Finds what arrived during a turn. The engine stores it beside a tool result
- * and not as a message, so it goes when that result goes. `typed` holds the
- * prompts seen as they were sent. It is only used for a prompt no reminder
- * announced in the known wording, in case that wording changes.
+ * Finds what arrived during a turn. The engine stores it with a tool result and
+ * not as a message, so it goes when that result goes. The API view shows it as
+ * text beside the result or, when nothing else is there, folded into the end of
+ * the result's own text. `messages`, the transcript, has the tool's output
+ * alone: only what follows that output is the engine's, so output that imitates
+ * an announcement cannot pose as the user.
+ *
+ * `typed` holds the prompts seen as they were sent. It finds those announced in
+ * other words. Throws when an announcement may be the user's or a tool's.
  */
-export function midTurn(api: readonly ApiMessage[], typed: readonly string[]): MidTurn {
+export function midTurn(api: readonly ApiMessage[], typed: readonly string[], messages: readonly Message[] = []): MidTurn {
   const found: MidTurn = { prompts: [], reports: [] };
   const others: Attached[] = [];
-  const plain: string[] = [];
+  const unsure: Attached[] = [];
+  const received: string[] = [];
+  const outputs = new Map(messages.flatMap((message) => (message.toolResults ?? []).map((result) => [result.tool_use_id, result.text.trimEnd()] as const)));
+  const take = (after: string, text: string): void => {
+    received.push(text);
+    if (!after) return;
+    const body = text.replace(/<\/system-reminder>\s*$/, '').trimEnd();
+    if (SENT.test(body)) {
+      const prompt = sentText(body);
+      if (prompt) found.prompts.push({ after, text: prompt });
+    } else if (body.includes(LANE_REPORT)) {
+      const report = laneReport(body);
+      if (report) found.reports.push({ after, text: report });
+    } else others.push({ after, text: body });
+  };
+  let after = '';
   for (const message of api) {
-    let after = '';
+    // What the engine adds as a system message belongs to the result before it.
+    if (message.role !== 'system') after = '';
+    if (message.role === 'assistant') continue;
     for (const block of message.content) {
-      if (block.type === 'tool_result') after = String(block.tool_use_id ?? '');
-      const text = block.type === 'text' && typeof block.text === 'string' ? block.text : '';
-      // Tool output is never a text block, so it cannot pose as the user here.
-      if (!text.startsWith(REMINDER)) {
-        if (text && message.role === 'user') plain.push(text);
-        continue;
-      }
-      if (!after) continue;
-      const body = text.replace(/<\/system-reminder>\s*$/, '').trimEnd();
-      if (SENT.test(body)) {
-        const prompt = sentText(body);
-        if (prompt) found.prompts.push({ after, text: prompt });
-      } else if (body.includes(LANE_REPORT)) {
-        const report = laneReport(body);
-        if (report) found.reports.push({ after, text: report });
-      } else others.push({ after, text: body });
+      if (block.type === 'text' && typeof block.text === 'string') take(after, block.text);
+      if (block.type !== 'tool_result') continue;
+      after = String(block.tool_use_id ?? '');
+      const text = resultText(block.content);
+      const output = outputs.get(after);
+      if (output !== undefined && text.startsWith(output)) {
+        const added = text.slice(output.length);
+        for (const [reminder] of added.matchAll(REMINDERS)) take(after, reminder);
+        // Without tags nothing marks where a note ends, so what was typed has to confirm it.
+        const bare = added.replace(REMINDERS, '').trim();
+        if (bare.includes(ANNOUNCED)) unsure.push({ after, text: bare });
+        else if (bare) take(after, bare);
+      } else if (text.includes(ANNOUNCED)) unsure.push({ after, text });
     }
   }
-  const known = [...plain, ...found.prompts.map((prompt) => prompt.text)];
-  for (const prompt of new Set(typed)) {
-    if (prompt.length < 12 || known.some((text) => text.includes(prompt))) continue;
-    const other = others.find((candidate) => candidate.text.includes(prompt));
-    if (other) found.prompts.push({ after: other.after, text: prompt });
+  const announced = (prompt: string): Attached | undefined => unsure.find(({ text }) => text.includes(`${ANNOUNCED}\n${prompt}`));
+  // Shorter ones are too likely to be part of some other text.
+  found.delivered = [...new Set(typed)].filter((prompt) => prompt.length >= 12 && (has(received, prompt) || announced(prompt)));
+  const known = [...userTexts(messages), ...found.prompts.map((prompt) => prompt.text)];
+  for (const prompt of found.delivered) {
+    if (has(known, prompt)) continue;
+    const host = others.find((candidate) => candidate.text.includes(prompt)) ?? announced(prompt);
+    if (host) found.prompts.push({ after: host.after, text: prompt });
+  }
+  // Every announcement needs its prompt: one that was found does not vouch for another.
+  const confirmed = (id: string, body: string): boolean =>
+    found.prompts.some((prompt) => prompt.after === id && body.trimStart().startsWith(prompt.text));
+  if (unsure.some(({ after: id, text }) => !text.split(ANNOUNCED).slice(1).every((body) => confirmed(id, body)))) {
+    throw new Error('a message sent while Claude was working could not be told from tool output');
   }
   return found;
+}
+
+/** Throws when a delivered prompt is neither a message in `after` nor beside a result kept whole. */
+export function assertKept(delivered: readonly string[], after: readonly Message[], beside: readonly Message[]): void {
+  const texts = [...userTexts(after), ...userTexts(beside)];
+  if (!delivered.every((prompt) => has(texts, prompt))) {
+    throw new Error('a message sent while Claude was working could not be put back');
+  }
 }
 
 /** The first place from `at` on that is not between a tool call and its result. */
